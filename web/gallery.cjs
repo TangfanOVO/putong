@@ -1,5 +1,5 @@
 // Render the public animation reel from the real WebGL rig, including its shadows and FX.
-// node gallery.cjs path/to/scene.html frames-directory [proof|banner]
+// node gallery.cjs path/to/scene.html frames-directory [proof|banner|site]
 const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path');
 const {pathToFileURL}=require('url');
 (async()=>{
@@ -10,6 +10,25 @@ const {pathToFileURL}=require('url');
  const p=await br.newPage({viewport:{width:900,height:730}});
  await p.goto(pathToFileURL(path.resolve(process.argv[2])).href+'#play');
  await p.waitForFunction('typeof ready!=="undefined"&&ready');
+ if(process.argv[4]==='site'){
+   const images=await p.evaluate(()=>{
+     if(!renderGPU)throw Error('Requires WebGL 2');
+     run(false);
+     const buttons=[clips.idle.off+2,...actions.map(([id,,,f])=>clips[id].off+f)];
+     const strip=document.createElement('canvas');
+     strip.width=144*buttons.length;strip.height=112;
+     const dest=strip.getContext('2d');
+     buttons.forEach((j,i)=>dest.drawImage(atlas,144*(j%30),112*Math.floor(j/30),144,112,144*i,0,144,112));
+     W=canvas.width=520;H=canvas.height=302;
+     const a=-49*rad,e=13*rad,s=Math.sin(a),c=Math.cos(a),v=Math.sin(e),z=Math.cos(e);
+     sample('idle',2);
+     renderGPU([s,c,0],[-c*v,s*v,z],[c*z,-s*z,v],W*.5,H*.5+112,114);
+     return {controls:strip.toDataURL('image/webp',.78),entry:canvas.toDataURL('image/webp',.66)}
+   });
+   for(const [name,data] of Object.entries(images))
+     fs.writeFileSync(path.join(out,name+'.webp'),Buffer.from(data.split(',')[1],'base64'));
+   return
+ }
  const jobs=await p.evaluate(banner=>{
    if(!renderGPU)throw Error('Requires WebGL 2');
    run(false);small=slowGPU=false;manual=false;tab='play'; exportMode();

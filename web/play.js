@@ -20,8 +20,14 @@ function press(e,v){e.setAttribute('aria-pressed',!!v)}
 function button(parent,text,fn,cl='chip'){
  const b=document.createElement('button');b.className=cl;b.textContent=text;b.onclick=fn;$(parent).appendChild(b);return b;
 }
-const atlas=new Image();atlas.src=atlasURL;
-let css=document.createElement('style');css.textContent='.thumb{background-image:url("'+atlasURL+'")}';document.head.append(css);
+const atlas=new Image();
+function loadAtlas(){
+ if(atlas.src)return;
+ atlas.src=atlasURL;
+ const css=document.createElement('style');
+ css.textContent='.thumb{background-image:url("'+atlasURL+'")}';document.head.append(css)
+}
+if(!meta.revision)loadAtlas();
 function thumb(el,j){el.style.backgroundPosition=(j%30*100/29)+'% '+(Math.floor(j/30)*100/28)+'%'}
 thumb(document.querySelector('.avatar .thumb'),clips.idle.off+2);
 const morePets=$('morePets');
@@ -30,24 +36,35 @@ morePets.onclick=()=>showPartners(morePets.getAttribute('aria-expanded')!=='true
 $('partners').addEventListener('focusout',e=>{
  if(e.relatedTarget&&!$('partners').contains(e.relatedTarget))showPartners(false)
 });
-const bound=new Float32Array(Uint8Array.from(atob(meta.bound),c=>c.charCodeAt(0)).buffer);
+let bound=meta.bound?new Float32Array(Uint8Array.from(atob(meta.bound),c=>c.charCodeAt(0)).buffer):null;
 const rig=new Float32Array(14*16),morph=new Float32Array(4);
-let poses,expression,renderGPU,gl,directions;
-async function setup(){
- const packed=$('packed').textContent.trim();
- const stream=packed?new Blob([Uint8Array.from(atob(packed),c=>c.charCodeAt(0))]).stream():(await fetch('assets/rig.bin')).body;
+let poses,expression,renderGPU,gl,directions,upload;
+// HOSTED_PLAYER
+async function unpackScene(stream,starter){
  const buf=await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  let pointer=0;
  function read(T,count){const a=new T(buf,pointer,count);pointer=(pointer+a.byteLength+3)&~3;return a}
  const [n,ic,nf,bodyCount,lowCount,details]=read(Uint32Array,6);
  const attrs=[[Int16Array,3],[Int8Array,3],[Uint8Array,4],[Int16Array,4],[Uint8Array,4],[Uint16Array,4],[Uint16Array,1],[Int16Array,3],[Int16Array,3]].map(([T,d])=>[read(T,n*d),d]);
  const index=read(Uint32Array,ic);for(let j=1;j<ic;j++)index[j]+=index[j-1];
- poses=read(Float32Array,224*nf);expression=read(Float32Array,4*nf);
+ const pose=starter?decodeTracks(read,nf,224):read(Float32Array,224*nf);
+ const face=starter?decodeTracks(read,nf,4):read(Float32Array,4*nf);
+ if(starter)bound=decodeTracks(read,243,208);
  if(pointer!==buf.byteLength)throw Error('Data length');
+ return {attrs,index,bodyCount,lowCount,details,pose,face}
+}
+async function setup(){
+ const packed=$('packed').textContent.trim();
+ const stream=new Blob([Uint8Array.from(atob(packed),c=>c.charCodeAt(0))]).stream();
+ const coat=new Image();
+ if(meta.coat)coat.src=meta.coat;
+ const [scene]=await Promise.all([unpackScene(stream,!!meta.revision),meta.coat?coat.decode():null]);
+ poses=scene.pose;expression=scene.face;
  gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
  if(!gl){
+   loadAtlas();
    directions=new Image();directions.src=meta.directions?'data:image/webp;base64,'+meta.directions:'assets/directions.webp';
-   await directions.decode();return
+   await Promise.all([atlas.decode(),directions.decode()]);return
  }
  const prog=gl.createProgram();
  function shader(kind,source,target=prog){
@@ -71,8 +88,10 @@ async function setup(){
  uniform vec2 scale,offset;
  uniform vec4 expr;
  out vec3 P,N,base;
+ out vec3 restPos;
  flat out int tag;
  void main(){
+   restPos=pos/13000.;
    if(floorPass){
     P=vec3(float((gl_VertexID<<1)&2)-.5,float(gl_VertexID&2)-.5,0.)*55.;P.z=-.004;
     N=vec3(0.,0.,1.);tag=0;base=vec3(0.);
@@ -100,15 +119,31 @@ async function setup(){
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);
  const U=Object.fromEntries(['rig[0]','right','up','viewDir','scale','offset','floorPass','expr'].map(k=>[k,gl.getUniformLocation(prog,k)]));
- attrs.forEach(([data,d],i)=>{
-   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-   const type=data instanceof Int16Array?gl.SHORT:data instanceof Uint16Array?gl.UNSIGNED_SHORT:data instanceof Int8Array?gl.BYTE:gl.UNSIGNED_BYTE;
-   gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,d,type,i===1,0,0);
- });
- gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,index,gl.STATIC_DRAW);
- // Only the continuous skin mesh goes into the silhouette. The whiskers,
- // ball and floor stay separate, even on transparent PNG exports.
- const parts=bodyCount+lowCount;
+ const painted=gl.getUniformLocation(prog,'painted');
+ if(meta.coat){
+   gl.activeTexture(gl.TEXTURE1);
+   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,coat);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   gl.uniform1i(gl.getUniformLocation(prog,'coat'),1);
+   gl.activeTexture(gl.TEXTURE0)
+ }
+ // Reuse the program, buffers, camera and animation time when refining.
+ const buffers=scene.attrs.map(()=>gl.createBuffer()),elements=gl.createBuffer();
+ let ic,bodyCount,lowCount,details,parts;
+ upload=next=>{
+   gl.useProgram(prog);
+   gl.uniform1i(painted,meta.coat&&!next.lowCount?1:0);
+   next.attrs.forEach(([data,d],i)=>{
+     gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+     const type=data instanceof Int16Array?gl.SHORT:data instanceof Uint16Array?gl.UNSIGNED_SHORT:data instanceof Int8Array?gl.BYTE:gl.UNSIGNED_BYTE;
+     gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,d,type,i===1,0,0);
+   });
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,next.index,gl.STATIC_DRAW);
+   ic=next.index.length;bodyCount=next.bodyCount;lowCount=next.lowCount;details=next.details;
+   parts=bodyCount+lowCount;poses=next.pose;expression=next.face
+ };
+ upload(scene);
  const rim=gl.createProgram(),mask=gl.createTexture();
  shader(gl.VERTEX_SHADER,`#version 300 es
  void main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0.,1.);}`,rim);
@@ -149,7 +184,7 @@ async function setup(){
    const width=Math.min(cw-x,Math.ceil((cx+mag*3.6)*px)-x),height=Math.min(ch-y,Math.ceil((H-cy+mag*4.1)*px)-y);
    if(width<=0||height<=0)return;
    gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,width,height);
-   const low=isPlay()&&(small||slowGPU);
+   const low=lowCount>0&&isPlay()&&(small||slowGPU);
    gl.uniform1i(U.floorPass,0);
    gl.drawElements(gl.TRIANGLES,low?lowCount:bodyCount,gl.UNSIGNED_INT,low?bodyCount*4:0);
    gl.copyTexSubImage2D(gl.TEXTURE_2D,0,x,y,x,y,width,height);
@@ -479,6 +514,10 @@ view.onwheel=e=>{e.preventDefault();zoom=clip(zoom*Math.exp(-e.deltaY*.0018),.61
 function page(name,k){
  const was=isPlay();
  landing=name==='home';
+ if(!landing&&meta.revision&&gl){
+   loadControls();
+   if(name!=='play')loadAtlas()
+ }
  document.body.classList.toggle('landing',landing);
  document.body.classList.toggle('withDot',landing);
  document.body.classList.remove('tried');
@@ -869,8 +908,12 @@ async function init(){
  }
  if(/Win/.test(navigator.platform)){$('macGet').before($('winGet'));$('homeMac').before($('homeWin'))}
  try{
-   await Promise.all([setup(),atlas.decode()]);
+   await Promise.all([setup(),meta.revision?null:atlas.decode()]);
    $('status').hidden=true;ready=true;if(desktop){startDesktop();return}route();linkPreview();
+   if(meta.revision){
+     requestAnimationFrame(()=>$('poster')?.remove());
+     if(gl)setTimeout(refine,650)
+   }
    if(!gl)hint('正在用预渲染帧播放，三维旋转需要 WebGL 2',3500)
  }catch(err){if(desktop)desktop.postMessage({error:String(err)});console.error(err);$('status').textContent='载入失败 · '+err.message}
 }

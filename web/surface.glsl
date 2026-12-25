@@ -1,6 +1,9 @@
 #version 300 es
  precision highp float;
  in vec3 P,N,base;
+ in vec3 restPos;
+ uniform bool painted;
+ uniform sampler2D coat;
  flat in int tag;
  const bool clay=false;uniform bool floorPass;uniform mat4 rig[14];
  uniform vec3 viewDir;
@@ -57,6 +60,13 @@ float iceShadow(){
   float key=max(0.,dot(n,L)),rim=max(0.,dot(n,R));
   float graze=pow(1.-clamp(dot(n,V),0.,1.),4.);
   vec3 col=base;
+  if(tag==0 && painted){
+    float mid=.76-.62*smoothstep(.5,1.9,-restPos.x);
+    vec2 uv=vec2((restPos.x+2.2)/4.2,atan(restPos.z-mid,restPos.y)/6.2831853+.5);
+    vec3 spots=texture(coat,uv).rgb;
+    float weight=(1.-smoothstep(1.55,1.88,restPos.x))*smoothstep(-1.91,-1.62,restPos.x);
+    col=mix(col,spots+.35*(spots-col),.85*weight);
+  }
   if(tag==0&&clay)col=vec3(.784,.764,.72);
   float occlusion=.61+.39*smoothstep(-.05,.48,P.z);
   occlusion=mix(occlusion,1.,below);

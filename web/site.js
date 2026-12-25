@@ -1,25 +1,33 @@
-// Included only in the hosted page. A WebGL browser can start before
-// the thumbnail atlas finishes downloading.
-async function loadRig(full){
- if(full){
-   const response=await fetch('assets/rig.bin?v='+meta.parts[0].split('=')[1]);
-   if(!response.ok)throw Error('HTTP '+response.status);
-   return response.body
+// The action buttons need only twelve stills from the full 870-frame atlas.
+function loadControls(){
+ const icons=document.querySelectorAll('.avatar .thumb,#moves .thumb');
+ if(!icons.length||icons[0].style.backgroundImage)return;
+ icons.forEach((icon,i)=>{
+   icon.style.backgroundImage='url(assets/controls.webp?v='+meta.revision+')';
+   icon.style.backgroundSize=icons.length*100+'% 100%';
+   icon.style.backgroundPosition=i*100/(icons.length-1)+'% 0'
+ })
+}
+// The first rig uses the desktop vertex layout and one compact, temporal
+// delta stream per animation channel. Decode all 17 actions before frame 1.
+function decodeTracks(read,frames,channels){
+ const src=read(Int16Array,frames*channels),dst=new Float32Array(src.length);
+ for(let k=0,i=0;k<channels;k++){
+   let sum=0;
+   for(let j=k;j<dst.length;j+=channels)dst[j]=(sum+=src[i++])/1024
  }
- let completed=0;
- const pieces=await Promise.all(meta.parts.map(async path=>{
-   for(let attempt=0;attempt<2;attempt++){
-     try{
-       const response=await fetch(path,{cache:attempt?'reload':'default'});
-       if(!response.ok)throw Error('HTTP '+response.status);
-       const bytes=await response.arrayBuffer();
-       $('status').textContent='正在唤醒小海豹 · '+Math.round(++completed/meta.parts.length*100)+'%';
-       return bytes
-     }catch(error){if(attempt)throw error}
-   }
- })).catch(()=>null);
- if(pieces)return new Blob(pieces).stream();
- const fallback=await fetch('assets/rig.bin?v='+meta.parts[0].split('=')[1]);
- if(!fallback.ok)throw Error('请刷新重试');
- return fallback.body
+ return dst
+}
+async function refine(){
+ if(!gl||navigator.connection?.saveData)return;
+ try{
+   const response=await fetch('assets/rig.bin?v='+meta.revision,{priority:'low'});
+   if(!response.ok)return;
+   const detail=await unpackScene(response.body,false);
+   if(gl.isContextLost())return;
+   upload(detail);
+   repaint()
+ }catch{
+   // The embedded model can finish every action on its own.
+ }
 }

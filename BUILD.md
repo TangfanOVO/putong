@@ -12,7 +12,18 @@ python3 web/build.py
 
 运行 `python3 web/build.py --site` 还会生成 `dist/site`。把其中的 `index.html`、`.nojekyll` 和 `assets` 放到 `gh-pages` 分支根目录即可发布在线试玩页。独立 HTML 仍可离线打开。
 
-`web/assets/rig.gz` 是播放器用的压缩几何和骨架动画数据，二进制字段见 `web/play.js` 的 setup 函数。`motions.bin` 保存连续短跳和转身。动作索引、取景和骨架信息在 `scene.json`，两张 WebP 用于缩略图和低配播放。重新构建不依赖 Blender。
+`web/assets/rig.gz` 是播放器用的压缩几何和骨架动画数据，二进制字段见 `web/play.js` 的 unpackScene 函数。`motions.bin` 保存连续短跳和转身。动作索引、取景和骨架信息在 `scene.json`。重新构建不依赖 Blender。
+
+在线版首屏内嵌 `entry.webp`、`coat.webp` 和 `compact.py` 从同一只海豹生成的轻量模型。WebGL 2 可用时，首个 HTML 就能播放全部 17 个动作。精细模型在后台载入，失败时继续使用轻量模型。省流量模式会跳过精细模型。试玩按钮单独使用 `controls.webp`。逐帧浏览和没有 WebGL 2 的设备仍会读取完整帧图。
+
+只有更换模型或动作预览时才需要更新下列素材。花纹生成需要 `cwebp`，其余两张图沿用下文动作 GIF 的 Chrome 环境。
+
+```sh
+python3 web/bake_coat.py
+python3 web/build.py
+node web/gallery.cjs dist/scene.html web/assets site
+python3 web/build.py --site
+```
 
 ## macOS
 
