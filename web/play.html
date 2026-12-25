@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="SEAL_LOGO">
 <title>扑通 · 斑海豹光标</title>
+<meta name="description" content="在桌面上养一只斑海豹。移动鼠标让它追着灰点跳，拖一拖顶球，滚一滚翻身。支持 Mac 和 Windows。">
 <style>
 :root{--sea:#e4eef1;--ink:#172d37;--soft:#4d6771;--mint:#96dfd2;--accent:#08786f;--line:#c7d9de;--paper:#f5fafb;color:var(--ink);background:var(--sea);font:15px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;accent-color:var(--accent)}
 *{box-sizing:border-box}body,h1,p,h2{margin:0}body{user-select:none;-webkit-user-select:none}
@@ -123,23 +124,162 @@ nav button[aria-pressed=true]{font-weight:680;box-shadow:none}
 html.desktop,html.desktop body,html.desktop #play,html.desktop #space{background:transparent!important;margin:0;padding:0;min-height:0;overflow:hidden;width:100vw;height:100vh}
 html.desktop #play{display:block}
 html.desktop header,html.desktop #play>:not(#space),html.desktop #space>:not(#stage),html.desktop #status,html.desktop #sheet{display:none!important}
-.credit{position:absolute;bottom:0;left:50%;transform:translateX(-50%);padding:2px 9px 5px;color:#606060;font:12px/1.25 -apple-system,sans-serif;text-decoration:none;white-space:nowrap}
-.credit:hover{text-decoration:underline}
-#moves{padding-bottom:max(24px,3vh)}
-html.desktop .credit{display:none}
+a.brand{text-decoration:none;white-space:nowrap;border-radius:9px}
+.brand .out{width:14px;height:14px;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:none;opacity:.58}
+.brand:hover{background:none}.brand:hover .out{opacity:1}
+#partners,#laterPets,.reserve{display:flex;align-items:center}
+#partners{position:relative;gap:13px}#laterPets{gap:6px}
+.reserve{position:relative;gap:10px;cursor:default}
+.reserve svg{width:40px;height:40px;border-radius:50%;background:#ffffff9c;opacity:.8;stroke:none}
+.reserve:focus-visible{outline:2px solid #716f6a;border-radius:20px}
+.reserve:hover svg,.reserve:focus svg{opacity:1}
+.reserve span:after{content:" · 待加入";color:#777}
+#morePets{display:none}
+@media(min-width:1101px){
+ .reserve span{display:none;background:#fff;position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);padding:7px 10px;border-radius:9px;color:#171717;box-shadow:0 2px 10px #0001;font-size:13px;white-space:nowrap}
+ .reserve:hover span,.reserve:focus span{display:block}
+}
+@media(max-width:1100px){
+ #partners{gap:2px}
+ #morePets{display:grid;place-items:center;width:24px;height:36px;border-radius:7px}
+ #morePets svg{fill:none;width:13px;stroke:currentColor;stroke-linecap:round;stroke-width:1.9}
+ #morePets[aria-expanded="true"] svg{transform:rotate(180deg)}
+ #laterPets{display:none;position:absolute;top:calc(100% + 10px);right:0;background:#fff;border-radius:16px;box-shadow:0 8px 24px #0002;padding:12px 16px;white-space:nowrap;font-size:14px;align-items:flex-start}
+ #morePets[aria-expanded="true"]+#laterPets{display:flex;flex-direction:column}
+ .reserve svg{background:#f2f2f2}
+ .brand .out{display:none}
+}
+@media(max-width:740px){
+ #partners .avatar{display:block;width:28px;height:28px;margin-left:5px;outline-offset:1px}
+ #morePets{width:19px;height:32px}
+}
+@media(max-width:430px){
+ .brand span{display:none}nav button{padding-inline:7px}
+}
+@media(max-width:340px){.controls .round{width:26px}nav button{padding-inline:5px}header{padding-inline:6px}}
+body:not(.landing) .homeOnly{display:none}
+body.landing{--land:#e6eff2;--ink:#172329;color:var(--ink);background:var(--land)}
+.landing .homeOnly{display:flex}
+.landing header>.controls,.landing header>nav,.landing header>.download,.landing #moves,.landing #toy,.landing #doc{display:none}
+.landing header{height:94px;padding-inline:5vw;max-width:1660px;margin:auto}
+.landing .brand{color:var(--ink);font-size:25px;letter-spacing:.01em}
+.landing .brand small,.landing .brand .out{display:none}
+.landing .brand img{height:48px;width:48px}
+.landing #play{position:relative;display:grid;max-width:1660px;margin:auto;grid-template-columns:43% 57%;grid-template-rows:1fr;height:calc(100svh - 94px);min-height:520px}
+.landing #space{grid-column:2;grid-row:1}
+.landing #status{left:71%;top:50%}
+.landLinks,.landLinks a,.systems,.systems a{display:flex;align-items:center}
+.landLinks{gap:29px}
+.landLinks a,.systems a{font-weight:620;color:inherit;text-decoration:none;white-space:nowrap;gap:9px}
+.landLinks a{font-size:16px;padding:10px 0}
+.landLinks .go{border-radius:40px;background:#fff;padding:12px 21px}
+.landLinks a:hover{color:#507789;background:none}.landLinks .go:hover{background:#fff}
+.landLinks svg,.systems svg{width:19px;height:19px;stroke-width:2}
+.intro{position:relative;grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 0 min(7vh,80px) min(7.6vw,125px);pointer-events:none}
+.intro h1{font:850 clamp(49px,5.25vw,88px)/1.22 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:-.04em;white-space:nowrap}
+.intro h1 em{font-style:normal;position:relative;isolation:isolate}
+.intro h1 em svg{width:108%;height:.31em;position:absolute;bottom:-.028em;left:-2%;z-index:-1;fill:#ffc243;stroke:none}
+.intro p{font-size:clamp(16px,1.43vw,22px);line-height:1.76;color:#4c6069;margin:clamp(20px,3.4vh,37px) 0 clamp(28px,5.2vh,54px);white-space:nowrap}
+.systems{gap:12px;pointer-events:auto}
+.systems a{padding:15px clamp(17px,1.6vw,30px);font-size:clamp(15px,1.25vw,19px);justify-content:center;border-radius:40px;background:white}
+.systems a:first-child{color:#fff;background:#172329}
+.systems a:hover{box-shadow:0 4px 12px #213f5126}
+.systems .os{stroke:none;fill:currentColor}
+.systems a svg:last-child{opacity:.77;width:16px}
+.intro .support{font-size:13px;margin:16px 0 0 3px;line-height:1.4;letter-spacing:.015em;color:#556872}
+#dot{display:none;position:absolute;z-index:2;left:23%;top:60%;height:18px;width:18px;transform:translate(-50%,-50%);border-radius:50%;background:#737a80;box-shadow:0 0 0 4px white,0 4px 9px #233d553d;pointer-events:none}
+.withDot #space{cursor:none}
+.withDot #dot{display:block}
+.landing #dot{left:22%;top:60%}
+.landing #stage{pointer-events:none}
+#dotHint{display:none;position:absolute;left:12%;top:calc(60% + 31px);color:#526872;font-size:15px;line-height:1.5;align-items:flex-end;gap:5px;pointer-events:none}
+#dotHint svg{width:47px;height:56px;stroke-width:1.6}
+.landing:not(.tried) #dotHint{display:flex}
+#backHome{display:flex;align-items:center;justify-content:center;color:inherit;padding:8px;border-radius:50%}
+#backHome svg{width:18px;height:18px}
+@media(max-width:1000px){
+ .intro{padding-left:5vw}.intro h1{font-size:5.8vw}
+ .systems{gap:8px}.systems a{padding:13px 15px;gap:6px}.systems a svg:last-child{display:none}
+ .landing header{height:80px}.landing #play{height:calc(100svh - 80px)}
+ #dotHint{left:7%}
+}
+@media(max-width:740px){
+ .landing header{height:68px;margin:0;padding:0 18px}
+ .landing .brand{font-size:20px;gap:5px}.landing .brand span{display:inline}.landing .brand img{width:36px;height:36px}
+ .landLinks{gap:16px}.landLinks a{font-size:14px;gap:5px}.landLinks .go{padding:9px 13px}
+ .landing #play{height:auto;min-height:calc(100svh - 68px);grid-template-columns:100%;grid-template-rows: minmax(240px,1fr) auto;align-content:center}
+ .landing #space{grid-column:1;grid-row:1;height:clamp(240px,41svh,415px);align-self:center}
+ .intro{grid-column:1;grid-row:2;align-items:center;text-align:center;padding:0 12px max(32px,6svh)}
+ .intro h1{font-size:clamp(33px,9.6vw,54px);line-height:1.15}
+ .intro p{font-size:15px;line-height:1.55;margin:16px 0 23px}
+ .intro .support{font-size:12px;margin-top:13px}.systems a{padding:13px 20px}
+ #dotHint,.landing:not(.tried) #dotHint{display:none}
+ .landing #status{left:50%;top:23%}
+ .landing #dot{width:14px;height:14px;left:18%;top:62%}
+ #backHome{padding:5px}
+}
+@media(max-width:375px){.landLinks{gap:10px}.landLinks a{font-size:13px}.systems a{padding:12px 16px}#backHome{padding:3px}#backHome svg{width:16px}}
 </style>
 <body>
+<script>if(!window.putongPanel&&!document.documentElement.classList.contains('desktop')&&(!location.hash||location.hash==='#home'))document.body.classList.add('landing')</script>
 <header>
-<div class="brand"><img src="SEAL_LOGO" width="43" height="43" alt=""><span>扑通</span><small>海豹光标</small></div>
-<nav><button id="playTab">试玩</button><button id="sheetTab">动作表</button><button id="rigTab">骨架</button></nav>
+<a class="brand" href="https://github.com/TangfanOVO/putong" aria-label="扑通 · GitHub 仓库" title="在 GitHub 查看扑通" target="_blank" rel="noopener noreferrer"><img src="SEAL_LOGO" width="43" height="43" alt=""><span>扑通</span><small>海豹光标</small><svg class="out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+<div class="homeOnly landLinks"><a href="https://github.com/TangfanOVO/putong" target="_blank" rel="noopener noreferrer">GitHub<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a><a class="go" href="#play">去试玩<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<nav><a id="backHome" title="回首页" aria-label="回首页" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v11h-6v-7H9v7H3Z"/></svg></a><button id="playTab">试玩</button><button id="sheetTab">动作表</button><button id="rigTab">骨架</button></nav>
 <div class="controls"><i class="controlLine"></i><button class="round" id="sound" aria-label="声音" title="声音"></button><button class="round" id="size" title="切换光标大小" aria-label="切换光标大小"></button>
-<a class="avatar" href="#sheet/idle" aria-label="查看斑海豹动作" title="斑海豹 · 查看动作"><i class="thumb"></i></a></div>
+<div id="partners" role="group" aria-label="桌面伙伴">
+<a class="avatar" href="#sheet/idle" aria-label="查看斑海豹动作" title="斑海豹 · 查看动作"><i class="thumb"></i></a>
+<button id="morePets" aria-expanded="false" aria-label="查看其他伙伴" aria-controls="laterPets"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
+<div id="laterPets" aria-label="待加入的伙伴">
+<span class="reserve" data-species="harp" aria-disabled="true" tabindex="0">
+<svg viewBox="0 0 48 48" aria-hidden="true">
+<path fill="#fffdf1" stroke="#b6b4a9" stroke-width="1.35" d="M4 29C3 16 12 7 24 7s21 9 20 22q-1 12-20 12T4 29Z"/>
+<path d="M11 32q-6 1-7 3m33-3q6 1 7 3" stroke="#b6b4a9" stroke-linecap="round"/>
+<g fill="#25242b"><circle cx="15" cy="26" r="3.3"/><circle cx="33" cy="26" r="3.3"/></g>
+<path d="M16 24h.2m18 0h.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+<ellipse cx="21" cy="32" rx="4" ry="3.5" fill="#dedbd1"/><ellipse cx="27" cy="32" rx="4" ry="3.5" fill="#dedbd1"/>
+<path d="M21 29q3-1 6 0l-3 3Z" fill="#39383e"/>
+</svg><span>竖琴海豹</span></span>
+<span class="reserve" data-species="ringed" aria-disabled="true" tabindex="0">
+<svg viewBox="0 0 48 48" aria-hidden="true">
+<path fill="#798591" d="M4 29C4 16 13 7 24 7s20 9 20 22q0 12-20 12T4 29Z"/>
+<g stroke="#d1d9d8" fill="none" stroke-width="1.45"><circle cx="14" cy="16" r="3.1"/><circle cx="26" cy="12" r="2.4"/><circle cx="36" cy="18" r="3.3"/><circle cx="21" cy="20" r="2"/></g>
+<path fill="#d8ddda" d="M5 32q5-10 12-8l7 3 7-3q7-2 12 8-2 9-19 9T5 32"/>
+<g fill="#22272d"><circle cx="15" cy="26" r="3.2"/><circle cx="33" cy="26" r="3.2"/></g>
+<path d="M16 24h.2m18 0h.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+<ellipse cx="24" cy="32" rx="7.5" ry="4" fill="#eef0e9"/>
+<path d="M21 29q3-1 6 0l-3 3Z" fill="#39383e"/>
+</svg><span>环斑海豹</span></span>
+<span class="reserve" data-species="sea-lion" aria-disabled="true" tabindex="0">
+<svg viewBox="0 0 48 48" aria-hidden="true">
+<path fill="#82573c" d="M12 22C3 12 0 29 9 30m27-8c9-10 12 7 3 8"/>
+<path fill="#b37d54" d="M8 27C8 13 15 6 24 6s16 7 16 21q0 14-16 14T8 27Z"/>
+<g fill="#282329"><circle cx="16" cy="22" r="3.1"/><circle cx="32" cy="22" r="3.1"/></g>
+<path d="M17 20.5h.2m16 0h.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+<ellipse cx="24" cy="33" rx="8" ry="5.8" fill="#efc992"/>
+<path fill="#ffe6bb" d="M24 26q-9-1-9 5t9 1q9 5 9-1t-9-5"/>
+<path d="M20 26Q24 24 28 26L24 30Z" fill="#35282c"/>
+<path d="M19 31 6 30m13 3L8 35m21-4 13-1m-13 3 11 2" stroke="#70503e" stroke-width="1" stroke-linecap="round"/>
+</svg><span>海狮</span></span>
+</div>
+</div></div>
 <a class="download" id="macGet" hidden href="#" download="扑通·Mac.zip" title="下载 Mac 桌面版"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Mac 版</a>
 <a class="download" id="winGet" hidden href="#" download="扑通.exe" title="下载 Windows x64 单文件版"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Windows 版</a>
 </header>
 <section id="volume" class="menu" hidden><input id="level" aria-label="音量" type="range" min="0" max="100" value="45"></section>
 <main id="play">
+<section class="intro homeOnly">
+<h1>在桌面上<br>养一只<em>海豹<svg viewBox="0 0 181 26" aria-hidden="true" preserveAspectRatio="none"><path d="M5 13 Q74 1 177 6 Q183 9 173 14 C133 12 62 14 13 21 Q-4 23 5 13"/></svg></em>。</h1>
+<p>它用肚皮一弹一弹地追着鼠标跑。<br>拖一拖会顶球，歇一会儿就睡着。</p>
+<div class="systems">
+<a id="homeMac" href="https://github.com/TangfanOVO/putong/releases/latest/download/Putong-macOS-arm64.zip" aria-label="下载 Mac 版"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.3 12.8c0-2 1-3.5 2.7-4.5-1.1-1.6-2.7-2.4-4.5-2.4-1.9 0-2.9 1-4.1 1-1 0-2.4-.9-4-.9C4.2 6 2 9 2 12.7c0 3.5 2.9 10.1 5.9 10.1 1.3 0 2.1-.9 3.9-.9s2.6.9 3.9.9c2.1 0 4.2-3.3 5-5.7-2.1-.9-3.4-2.4-3.4-4.3ZM16.8.8c-2.7.3-5 2.5-5 5 2.5.1 4.9-2.2 5-5Z"/></svg>Mac 版<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<a id="homeWin" href="https://github.com/TangfanOVO/putong/releases/latest/download/Putong-Windows-x64.exe" aria-label="下载 Windows 单文件版"><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/></svg>Windows 版<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+</div>
+<p class="support">Apple 芯片 · macOS 14+　 /　 Windows 10、11 x64</p>
+</section>
 <div id="space">
+ <div id="dot" aria-hidden="true"></div>
+ <div id="dotHint" aria-hidden="true">拖拖看<svg viewBox="0 0 52 60"><path d="M4 50Q39 46 36 5m-9 12L36 4l9 12"/></svg></div>
  <div id="stage"><canvas id="world"></canvas><canvas id="overlay"></canvas></div>
  <button id="doc" aria-label="打开扑通文本"><svg viewBox="0 0 42 52"><path fill="white" stroke="#b2c8cf" d="M2 1h25l13 13v36H2Z"/><path fill="#d5e3e9" stroke="#b2c8cf" d="M27 1v13H40Z"/><path stroke="#aec6cd" d="M8 21h25M8 26h25M8 31h14"/><text fill="#6d8993" stroke="none" font-size="8" x="13" y="45">TXT</text></svg>扑通.txt</button>
  <button id="toy" title="拖动彩球" aria-label="拖动彩球" hidden><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#fff5db"/><path fill="#f56f55" d="M2 24A22 22 0 0 1 33 4Q20 6 18 19Z"/><path fill="#37a9bc" d="M18 19Q36 12 45 18A22 22 0 0 1 38 41Q36 30 18 19"/><path fill="#f8b93d" d="M18 19Q23 38 17 45A22 22 0 0 1 5 35Q9 32 18 19"/><circle cx="18" cy="19" r="5" fill="#fff2ce"/></svg></button>
@@ -148,7 +288,6 @@ html.desktop .credit{display:none}
 <section id="file" hidden><div class="line"><input aria-label="文件名" id="filename" value="扑通.txt"><button class="close" title="关闭" aria-label="关闭">×</button></div><div id="text" contenteditable="plaintext-only" spellcheck="false">豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭。</div></section>
 <div id="menu" class="menu" hidden><button data-op="open">打开</button><button data-op="rename">重命名</button><button data-op="copy">复制文本</button><button data-op="save">保存文本</button></div>
 <div id="moves" role="group" aria-label="动作试玩"></div>
-<a class="credit" target="_blank" rel="noopener noreferrer" href="https://www.catcursor.space/">灵感来自 Bitan Paul 的 Cat cursor ↗</a>
 </main>
 <main id="sheet" hidden>
 <div id="player">

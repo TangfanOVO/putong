@@ -38,7 +38,11 @@ static class Bundle {
         bool test=Array.IndexOf(args,"--self-test")>=0;
         bool first;
         using(var mutex=new Mutex(true,@"Local\Putong.SpottedSeal"+(test?".Test":""),out first)){
-            if(!first)return 0;
+            if(!first){
+                if(args.Length!=1||args[0]!="--relaunch")return 0;
+                try{if(!mutex.WaitOne(15000))return 1;}
+                catch(AbandonedMutexException){/* Previous instance exited. */}
+            }
             try{
                 var folder=new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
                 // A dedicated portable directory keeps cache and settings on that drive.

@@ -39,6 +39,14 @@ partial class Seal {
     async Task Check(bool gpu) {
         try{
             Log("ready GPU="+gpu+" DPI="+GetDpiForWindow(hwnd));
+            var offer=new PutongRelease{tag_name="v99.10.3",body="新伙伴\r\n\r\n更多",
+                assets=new[]{new PutongRelease.Asset{name="Putong-Windows-x64.exe",size=3,
+                    digest="sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}}};
+            if(!offer.Newer(null)||offer.Newer(offer.tag_name)||offer.Summary!="新伙伴")throw new Exception("Update notice");
+            offer.Verify(new byte[]{97,98,99});
+            try{offer.Verify(new byte[]{97,98,100});throw new Exception("Digest mismatch accepted");}
+            catch(InvalidDataException){}
+            Log("PASS update version, ignore, notes, digest rejection");
             // Check registration and removal before pumping any real events.
             Listen(true); Listen(false);
             if((GetWindowLong(hwnd,ExStyle)&(ClickThrough|NoActivate))!=(ClickThrough|NoActivate))
@@ -71,7 +79,17 @@ partial class Seal {
             Buttons(0x400,120,p,9200);
             await Task.Delay(50);await Expect("key==='roll'");
             Buttons(0x400,-120,p,9300);Buttons(0x400,120,p,9400);
-            await Task.Delay(50);await Expect("key==='dizzy'");
+            await Task.Delay(50);await Expect("key==='roll' && mirrorMotion");
+            await Expect("(()=>{frame=21;draw();return rig[10]<-.95})()");
+            await Expect(@"[1,-1].every(sign=>{
+                desktopInput('start',520,-315,21,0);
+                for(let i=0;i<36;i++){
+                    const a=sign*i*Math.PI/8;
+                    desktopInput('move',520+76*Math.cos(a),-315-76*Math.sin(a))
+                }
+                advance(.3);draw();desktopInput('wheel',520,-315,0,50);
+                return key==='dizzy'&&sign*rig[1]<0&&mirrorMotion===(sign===1)
+            })");
             Input("stop");await Task.Delay(50);await Expect("!playing&&!audible");
             Input("start",p,21,0);
             await Task.Delay(60);

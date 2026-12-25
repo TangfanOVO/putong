@@ -14,5 +14,5 @@ set "WPF=%FW%\WPF"
  /resource:WebView2Loader.dll,Putong.WebView2Loader.dll ^
  /resource:Microsoft.Web.WebView2.Core.dll,Putong.Microsoft.Web.WebView2.Core.dll ^
  /resource:Microsoft.Web.WebView2.Wpf.dll,Putong.Microsoft.Web.WebView2.Wpf.dll ^
- Bundle.cs Putong.cs Mouse.cs Check.cs Menu.cs PreviewLink.cs
+ Bundle.cs Putong.cs Mouse.cs Check.cs Menu.cs PreviewLink.cs Updates.cs
 exit /b %errorlevel%

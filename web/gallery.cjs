@@ -8,13 +8,13 @@ const {pathToFileURL}=require('url');
  const br=await chromium.launch({executablePath:process.env.CHROME,headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking','--no-first-run','--mute-audio']});
  try{
  const p=await br.newPage({viewport:{width:900,height:730}});
- await p.goto(pathToFileURL(path.resolve(process.argv[2])).href);
+ await p.goto(pathToFileURL(path.resolve(process.argv[2])).href+'#play');
  await p.waitForFunction('typeof ready!=="undefined"&&ready');
  const jobs=await p.evaluate(()=>{
    if(!renderGPU)throw Error('Requires WebGL 2');
    run(false);small=slowGPU=false;manual=false;tab='play'; exportMode();
    function exportMode(){
-     W=500;H=440;
+     W=500;H=404;
      for(const c of [canvas,overlay]){c.width=W*2;c.height=H*2}
      ctx.setTransform(2,0,0,2,0,0)
    }
@@ -83,8 +83,6 @@ const {pathToFileURL}=require('url');
      b.fillStyle='#65828f';b.fillText(String(i+1).padStart(2,'0')+' / 17',W-25,40);
      b.textAlign='center';b.fillStyle='#1b374a';b.font='700 26px "PingFang SC",sans-serif';
      b.fillText(title,W/2,371);
-     b.fillStyle='#587787';b.font='500 13px -apple-system,Arial,sans-serif';
-     b.fillText('Inspired by Cat cursor  ·  Bitan Paul',W/2,412);
      dst.drawImage(paper,0,0,W,H);
      if(gl.getError())throw Error('GL error');
      return pic.toDataURL('image/png').split(',')[1]
@@ -93,7 +91,6 @@ const {pathToFileURL}=require('url');
  });
  let prev=-1;
  for(const [n,job] of jobs.entries()){
-   if(process.env.SLEEP_ONLY&&![14,15,16].includes(job[0]))continue;
    if(proof&&job[1]!==[18,6,6,7,8,16,13,22,8,15,13,50,35,20,14,14,18][job[0]])continue;
    if(job[0]!==prev){prev=job[0];console.log(prev+1,n,jobs.length)}
    let data=await p.evaluate(job=>window.paint(job),job);

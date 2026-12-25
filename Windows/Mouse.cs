@@ -89,7 +89,7 @@ partial class Seal {
         if((flags&2)!=0)Input("up",p);
         if((flags&4)!=0)Input("right",p);
         if((flags&16)!=0)Input("both",p);
-        if((flags&0x400)!=0)Input("wheel",p,0,delta*52.0/120);
+        if((flags&0x400)!=0)Input("wheel",p,0,-delta*52.0/120);
         if((flags&0x800)!=0)Input("wheel",p,delta*52.0/120,0);
     }
     void Position(double x,double y) {

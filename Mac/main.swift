@@ -13,6 +13,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
     var panel: SealPanel!
     var web: WKWebView!
     var status: NSStatusItem!
+    var available:PutongRelease?, updateBusy:String?
     var monitors: [Any] = []
     var motion: Timer?
     var last = CGPoint.zero
@@ -31,6 +32,11 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
     var page: URL { folder.appendingPathComponent("扑通.html") }
     func applicationDidFinishLaunching(_ note: Notification) {
         if !testing {
+            let args=CommandLine.arguments
+            if args.count==3,args[1]=="--relaunch",let pid=Int32(args[2]),let old=NSRunningApplication(processIdentifier:pid),
+               old.bundleIdentifier==Bundle.main.bundleIdentifier {
+                for _ in 0..<100 where !old.isTerminated {Thread.sleep(forTimeInterval:0.05)}
+            }
             if let ident = Bundle.main.bundleIdentifier,
                NSRunningApplication.runningApplications(withBundleIdentifier: ident).contains(where: { $0.processIdentifier != getpid() }) {
                 NSApp.terminate(nil); return
@@ -41,6 +47,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
             status.button?.image = sealSymbol()
             status.button?.toolTip = "扑通 · 斑海豹"
             refreshMenu()
+            startUpdates()
         }
         let rect = NSRect(x:0,y:0,width:218,height:210)
         panel = SealPanel(contentRect:rect,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
@@ -143,7 +150,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
             case .scrollWheel:
                 if !e.momentumPhase.isEmpty {return}
                 let scale:Double=e.hasPreciseScrollingDeltas ? 1 : 52
-                app.input("wheel",p,e.scrollingDeltaX*scale,e.scrollingDeltaY*scale)
+                app.input("wheel",p,-e.scrollingDeltaX*scale,-e.scrollingDeltaY*scale)
             default: break
             }
         }){monitors.append(monitor)}
@@ -197,7 +204,8 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
         }
         menu.addItem(.separator())
         item("打开试玩和动作表…",#selector(preview))
-        item("灵感来自 Bitan 的 Cat cursor",#selector(credits))
+        updateItems(menu)
+        menu.addItem(.separator())
         item("退出扑通",#selector(quit)).keyEquivalent="q"
         status.menu=menu
     }
@@ -215,7 +223,6 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
         input("action",NSEvent.mouseLocation,Double(it.tag))
     }
     @objc func preview(){ NSWorkspace.shared.open(page) }
-    @objc func credits(){ if let url=URL(string:"https://www.catcursor.space/"){ NSWorkspace.shared.open(url) } }
     @objc func toggle(){
         paused.toggle()
         if paused {stopInput();panel.orderOut(nil)} else { startInput() }
@@ -250,7 +257,6 @@ extension App {
           assert(key==='right','secondary click');
           desktopInput('wheel',410,-300,0,15);
           assert(key==='roll','two finger scroll');
-          wheelTrail.length=0;
           follow();for(let n=0;n<370;n++)advance(1/60);
           assert(key==='sleep','auto sleep');
           draw();
@@ -261,7 +267,20 @@ extension App {
           desktopInput('up',520,-315);advance(1.01);
           assert(!ballFollow,'release');
           for(let delta of [100,-100,100])desktopInput('wheel',520,-315,0,delta);
-          assert(key==='dizzy','wheel');
+          assert(key==='roll','wheel stays a roll');
+          advance(.46);draw();assert(Math.abs(rig[10]+1)<.05,'belly up');
+          advance(.6);assert(key==='idle','finish roll');
+          for(let sign of [1,-1]){
+            desktopInput('start',520,-315,21,0);
+            for(let i=0;i<36;i++){
+              const a=sign*i*Math.PI/8;
+              desktopInput('move',520+76*Math.cos(a),-315-76*Math.sin(a))
+            }
+            assert(key==='dizzy'&&mirrorMotion===(sign===1),'orbit '+sign);
+            advance(.3);draw();assert(sign*rig[1]<0,'spin direction '+sign);
+            desktopInput('wheel',520,-315,0,50);
+            assert(key==='dizzy','finish spin')
+          }
           for(let n=0;n<185;n++)advance(1/60);
           assert(key!=='dizzy','recovery');
           for(let angle of [0,90,180,-90]){

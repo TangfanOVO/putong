@@ -65,7 +65,7 @@ sealed class PreviewLink : IDisposable {
         }
         string origin,key,protocol,host;
         if(!headers.TryGetValue("Origin",out origin) ||
-           (origin!="null" && origin!="file://" && origin!="http://127.0.0.1:8756" && origin!="http://localhost:8756") ||
+           (origin!="null" && origin!="file://" && origin!="http://127.0.0.1:8756" && origin!="http://localhost:8756" && origin!="https://tangfanovo.github.io") ||
            !headers.TryGetValue("Host",out host) || host!="127.0.0.1:48756" ||
            !headers.TryGetValue("Sec-WebSocket-Protocol",out protocol) || protocol!=Protocol ||
            !headers.TryGetValue("Sec-WebSocket-Key",out key) || key.Length!=24)return false;

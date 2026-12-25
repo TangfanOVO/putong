@@ -77,7 +77,7 @@ function accents(r,u,cx,cy,m,march){
    const x0=clip(x,unit*.83,W-unit*.83),y0=clip(Math.min(y-m*.83,cy-m*1.88)-.15*unit,.34*unit,H-.34*unit);
    ctx.globalAlpha=show;
    for(let j=0;j<5;j++){
-     const a=t*.139+2*pi*j/5,b=Math.sin(a);
+     const a=(mirrorMotion?1:-1)*t*.139+2*pi*j/5,b=Math.sin(a);
      ctx.save();ctx.translate(x0+unit*.66*Math.cos(a),y0+unit*.17*b);
      ctx.rotate(a*.53);
      const h=show*unit*(.107+.021*b+.015*(j%2));ctx.beginPath();

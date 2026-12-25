@@ -2,6 +2,8 @@
 
 一只追着鼠标跑的胖海豹。它用肚子一弹一弹地赶路，拖东西的时候用脑袋顶球。你停下来，它就趴下睡了。
 
+**[在线逗豹](https://tangfanovo.github.io/putong/)**　·　[直接进试玩场](https://tangfanovo.github.io/putong/#play)　·　[逐帧看动作](https://tangfanovo.github.io/putong/#sheet/idle)
+
 **原作致谢**　灵感来自 [Bitan Paul](https://buymeacoffee.com/bitanpaul) 的 [Cat cursor](https://www.catcursor.space/)。小动物跟随鼠标、点按伸爪、拖动玩球和试玩页的动作展示都参考了它。推荐去[原作试玩页](https://cat-cursor-xi.vercel.app/)逗逗小猫。
 
 [下载 Windows 单文件版](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-Windows-x64.exe)　·　[下载 Mac 版](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-macOS-arm64.zip)　·　[下载离线试玩页](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-Playground.html)
@@ -26,11 +28,22 @@ Windows 版本没有发行签名，Mac 版仅作本地签名，未做 Apple 公�
 | 左键 / 右键 | 拍自己的左鳍 / 右鳍，背对你时也保持朝向 |
 | 中键、左右键同按或双击左键 | 双鳍连拍 |
 | 按住左键拖动 | 用头顶彩球 |
-| 滚动 / 快速来回滚 | 打滚 / 转晕倒下 |
-| 轻晃 / 猛晃鼠标 | 蹭蹭转圈 / 眼冒金星 |
+| 滚轮或双指滑动 | 侧身打滚，反向滚动会往另一侧翻 |
+| 轻晃 / 猛晃鼠标 | 蹭蹭转圈 / 转晕倒下 |
+| 快速画圈 | 跟着顺时针或逆时针转晕，头顶冒星星 |
 | 停一会儿 | 发呆、趴下、睡着，头上会飘出 Zzz |
 
 Mac 触控板可以用双指点按当右键，双指滑动当滚轮。菜单里的「做个动作」还能让它思考、伸懒腰、坐起来或叫一声。
+
+现在能领养的是斑海豹。试玩页里给竖琴海豹、环斑海豹和海狮留了位置。
+
+## 更新扑通
+
+从 1.2.0 起，点 Mac 菜单栏或右键点 Windows 托盘里的海豹，选择「有更新」就能看到这一版的新变化。选「更新并重启」后，扑通会下载对应系统的安装包，比对 GitHub 给出的文件大小、SHA-256 和包内版本，在原位置替换并重新打开，保留大小和音量。需要应用所在文件夹可写。
+
+选「稍后」会保留菜单提示。「忽略此版本」只跳过这一次，下个版本照常提醒。随时可以用「检查更新」找回忽略的版本。
+
+默认启动时和此后每 24 小时向 GitHub 查询一次最新正式版。只查询发布信息，不上传鼠标轨迹或设置。可取消勾选「自动检查更新」。离线仍可使用桌面海豹。
 
 ## 桌面上发生了什么
 

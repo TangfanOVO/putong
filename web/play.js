@@ -24,12 +24,19 @@ const atlas=new Image();atlas.src=atlasURL;
 let css=document.createElement('style');css.textContent='.thumb{background-image:url("'+atlasURL+'")}';document.head.append(css);
 function thumb(el,j){el.style.backgroundPosition=(j%30*100/29)+'% '+(Math.floor(j/30)*100/28)+'%'}
 thumb(document.querySelector('.avatar .thumb'),clips.idle.off+2);
+const morePets=$('morePets');
+function showPartners(show){morePets.setAttribute('aria-expanded',String(show))}
+morePets.onclick=()=>showPartners(morePets.getAttribute('aria-expanded')!=='true');
+$('partners').addEventListener('focusout',e=>{
+ if(e.relatedTarget&&!$('partners').contains(e.relatedTarget))showPartners(false)
+});
 const bound=new Float32Array(Uint8Array.from(atob(meta.bound),c=>c.charCodeAt(0)).buffer);
 const rig=new Float32Array(14*16),morph=new Float32Array(4);
 let poses,expression,renderGPU,gl,directions;
 async function setup(){
- const str=atob($('packed').textContent.trim()),bytes=Uint8Array.from(str,c=>c.charCodeAt(0));
- const buf=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ const packed=$('packed').textContent.trim();
+ const stream=packed?new Blob([Uint8Array.from(atob(packed),c=>c.charCodeAt(0))]).stream():(await fetch('assets/rig.bin')).body;
+ const buf=await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  let pointer=0;
  function read(T,count){const a=new T(buf,pointer,count);pointer=(pointer+a.byteLength+3)&~3;return a}
  const [n,ic,nf,bodyCount,lowCount,details]=read(Uint32Array,6);
@@ -39,7 +46,7 @@ async function setup(){
  if(pointer!==buf.byteLength)throw Error('Data length');
  gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
  if(!gl){
-   directions=new Image();directions.src='data:image/webp;base64,'+meta.directions;
+   directions=new Image();directions.src=meta.directions?'data:image/webp;base64,'+meta.directions:'assets/directions.webp';
    await directions.decode();return
  }
  const prog=gl.createProgram();
@@ -161,10 +168,22 @@ async function setup(){
    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.disable(gl.SCISSOR_TEST);
  }
 }
+let mirrorMotion=false;
 function sample(key,f){
  const obj=clips[key],s=obj.off+clip(f,0,obj.n),j=Math.floor(s),t=s-j;
  const a=j*224,b=a+(t>0?224:0);
  for(let i=0;i<224;i++)rig[i]=poses[a+i]*(1-t)+poses[b+i]*t;
+ if(mirrorMotion){
+   // Reflect each bone transform about the seal's sagittal plane (S M S).
+   // Swap the paired wrists and hind flippers so the tucked side changes
+   // too. The skin, spots, eye highlights and camera stay in place.
+   for(let j=0;j<208;j+=16){
+     for(const i of [1,4,6,7,9,13])rig[j+i]*=-1
+   }
+   for(let i=144;i<176;i++){
+     const tmp=rig[i];rig[i]=rig[i+32];rig[i+32]=tmp
+   }
+ }
  for(let i=0;i<4;i++)morph[i]=expression[j*4+i]*(1-t)+expression[j*4+i+(t>0?4:0)]*t;
 }
 function point(idx,p){let i=idx*16;return [0,1,2].map(k=>rig[i+k]*p[0]+rig[i+4+k]*p[1]+rig[i+8+k]*p[2]+rig[i+12+k])}
@@ -192,7 +211,7 @@ function skeleton(r,u,cx,cy,mag){
  for(let [a,b,c] of edges)line(a,b,c,2.45*ds);
  for(let [a,b] of Object.values(pts))for(let p of [a,b]){circle(p,4.35*ds,'#163642');circle(p,2.56*ds,'white')}
 }
-let W,H,ready=false,tab='play',key='ball',frame=0,rate=1,playing=!reduced.matches;
+let W,H,ready=false,tab='play',key='ball',frame=0,rate=1,playing=!reduced.matches,landing=false;
 let yaw=62,pitch=13,zoom=1,bones=false,small=false,dirty=true,prevTime=0,raf=0;
 let centerX=0,centerY=0,goalX=0,goalY=0,manual=true,hop=null,quiet=0,queue=[],inputDrag=null;
 let fixed=false,turned=0,holdUntil=0,ballFollow=false,phase=0;
@@ -209,12 +228,13 @@ function avail(){
 }
 function scale(){
  if(desktop)return petSize;
+ if(landing)return Math.min(W/5.22,H/(key==='ball'?4.52:3.58),185);
  if(isPlay()&&small)return Math.min(28,W/13,H/6.8);
  const [w,h]=avail();
  const span=isPlay()?(manual&&key==='walk'?6.45:w<620?5.03:6.72):5.58;
  return Math.min(w/span,h/(isPlay()?4.64:key==='ball'?4.71:3.43))*zoom
 }
-function home(){centerX=goalX=W*.5;centerY=goalY=H*.5;hop=null;quiet=0;phase=0}
+function home(){centerX=goalX=W*(landing?.53:.5);centerY=goalY=H*(landing?.428:.5);hop=null;quiet=0;phase=0}
 function layout(){
  W=stage.clientWidth;H=stage.clientHeight;
  if(!W||!H)return;
@@ -323,7 +343,9 @@ function draw(){
    if(isPlay())cy+=shift
  }
  if(renderGPU)renderGPU(r,u,d,cx,cy,mag);
- else drawAtlas(cx,cy,mag,march);
+ else if(mirrorMotion){
+   ctx.save();ctx.translate(2*cx,0);ctx.scale(-1,1);drawAtlas(cx,cy,mag,march);ctx.restore()
+ }else drawAtlas(cx,cy,mag,march);
  accents(r,u,cx,cy,mag,march);
  if(bones&&!isPlay())skeleton(r,u,cx,cy,mag);
  if(!isPlay())stamp();
@@ -346,9 +368,9 @@ const actions=[
  ['right','右键',macControls?'右键拍右鳍，触控板可双指点按':'单击右键，拍右鳍',8],
  ['both','中键','双鳍连拍，也可同时按左右键或双击左键',8],
  ['ball','拖选','按住拖动，或选中一段文字',10],['load','等待','打开右上角的文件',24],
- ['roll','滚轮','滚动滚轮或双指滑动，快速来回滑会晕',16],
+ ['roll','滚轮','滚动滚轮或双指滑动，翻个身再滚回来',16],
  ['call','声音','点一下，听海豹叫一声',11],
- ['turn','轻晃','轻轻来回晃动',14],['dizzy','猛晃','快速连滚、来回晃动或画圈',57],['sleep','休息','停下来，会自己睡着',15]
+ ['turn','轻晃','轻轻来回晃动',14],['dizzy','猛晃','快速摇动鼠标，或顺时针、逆时针画圈',57],['sleep','休息','停下来，会自己睡着',15]
 ];
 const defaults={idle:19,left:14,right:-14,both:0,call:12,walk:75,run:83,sleep:28,down:28,wake:28,roll:51,dizzy:19,load:17,ball:57};
 const moves={},pills={},strips={},arrows=[];
@@ -363,11 +385,12 @@ function run(b){
  $('toggle').innerHTML=icon(b?'pause':'play');$('toggle').setAttribute('aria-label',b?'暂停':'播放');
  prevTime=b?(prevTime||performance.now()-16):0;repaint()
 }
-function setClip(k,f=0){
+function setClip(k,f=0,mirror=false){
+ mirrorMotion=mirror;repeatRoll=0;
  key=k;frame=f;active();repaint()
 }
 function demo(k,once=false){
- trail.length=wheelTrail.length=0;shakeUntil=0;
+ trail.length=0;shakeUntil=0;
  manual=true;queue=[];hop=null;quiet=0;ballFollow=false;home();zoom=1;
  yaw=k==='walk'?90:defaults[k]??48;pitch=k==='walk'?9:13;holdUntil=0;
  fixed=!once;
@@ -454,7 +477,16 @@ view.onpointerup=view.onpointercancel=view.onlostpointercapture=()=>look=null;
 view.ondblclick=resetCamera;
 view.onwheel=e=>{e.preventDefault();zoom=clip(zoom*Math.exp(-e.deltaY*.0018),.61,2.45);repaint()};
 function page(name,k){
- const was=isPlay();tab=name;bones=tab==='rig';
+ const was=isPlay();
+ landing=name==='home';
+ document.body.classList.toggle('landing',landing);
+ document.body.classList.toggle('withDot',landing);
+ document.body.classList.remove('tried');
+ $('dot').style.cssText='';
+ showPartners(false);
+ clearTimeout(loadTimer);
+ $('volume').hidden=$('file').hidden=true;
+ tab=landing?'play':name;bones=tab==='rig';
  for(let id of ['play','sheet','rig'])press($(id+'Tab'),tab===id);
  $('play').hidden=!isPlay();$('sheet').hidden=isPlay();$('size').hidden=!isPlay();$('menu').hidden=true;
  (isPlay()?space:view).prepend(stage);
@@ -462,6 +494,7 @@ function page(name,k){
  bonesUI();layout();
  if(isPlay()){
    demo(k||'idle');
+   if(landing)yaw=-49;
    if(!k||k==='idle')follow();
    if(reduced.matches){frame=9;run(false)}
  }
@@ -473,7 +506,7 @@ function switchPage(id){if(location.hash!=='#'+id)location.hash=id;else page(id)
 for(const id of ['play','sheet','rig'])$(id+'Tab').onclick=()=>switchPage(id);
 function route(){
  const [dest,k,at]=location.hash.slice(1).split('/');
- page(['rig','sheet'].includes(dest)?dest:'play',keys.includes(k)?k:undefined);
+ page(!dest||dest==='home'?'home':['rig','sheet'].includes(dest)?dest:'play',keys.includes(k)?k:undefined);
  if(!isPlay()&&Number.isInteger(+at)&&+at>=1&&+at<=clips[key].n)seek(+at-1)
 }
 window.onhashchange=route;
@@ -483,7 +516,8 @@ function follow(){
  setClip('idle');run(true)
 }
 let lastInput=null,holdPoint=null,headingAtStart=0;
-function eventClip(k,finish=true){
+function eventClip(k,finish=true,mirror=false){
+ if((key==='turn'||key==='dizzy')&&['turn','dizzy','roll'].includes(k))yaw=displayedHeading;
  if(isPat(k)){
    patStart=savePatPose();
    if(marchAnchor&&!desktop)[centerX,centerY]=marchAnchor;
@@ -492,7 +526,7 @@ function eventClip(k,finish=true){
  }
  holdPoint=lastInput;headingAtStart=yaw;
  manual=false;fixed=false;queue=[];hop=null;quiet=0;ballFollow=false;
- setClip(k);run(true);holdUntil=performance.now()+(finish?clips[k].n/30*1000:220)
+ setClip(k,0,mirror);run(true);holdUntil=performance.now()+(finish?clips[k].n/30*1000:220)
 }
 function localPoint(e){
  const box=space.getBoundingClientRect();return [e.clientX-box.left,e.clientY-box.top]
@@ -595,11 +629,12 @@ function advance(dt){
    return
  }
  if(isPlay()&&ballFollow)walk(dt);
- const before=frame;frame+=dt*30*(isPlay()?1:rate);
+ const before=frame;frame+=dt*30*(isPlay()?(!manual&&key==='roll'?1.5:1):rate);
  if(isPlay()){
    if(!manual&&key==='dizzy'){
-     const blend=ease01((frame-5)/43);
-     yaw=wrap(headingAtStart+wrap(defaults[key]-headingAtStart)*blend)
+     const blend=ease01((frame-2)/51);
+     const end=mirrorMotion?-defaults.dizzy:defaults.dizzy;
+     yaw=wrap(headingAtStart+wrap(end-headingAtStart)*blend)
    }
    cueFrames(key,before,frame);
    if(frame>=clips[key].n&&(fixed||ballFollow))cueFrames(key,0,frame-clips[key].n);
@@ -611,6 +646,7 @@ function advance(dt){
  if(frame>=n){
    frame%=n;
    if(!isPlay())return;
+   if(key==='roll'&&repeatRoll){eventClip('roll',true,repeatRoll<0);return}
    if(queue.length){setClip(queue.shift());return}
    if(ballFollow||fixed||key==='sleep')return;
    if(key==='down'){setClip('sleep');return}
@@ -639,6 +675,17 @@ window.onresize=layout;
 reduced.onchange=()=>{if(reduced.matches)run(false)};
 // GESTURES
 const touches=new Map();
+function moveSpot(e){
+ if(desktop||!ready||!isPlay())return;
+ const [x,y]=localPoint(e);
+ if(e.target.closest('button')||x<0||x>W||y<0||y>H){document.body.classList.remove('withDot');return}
+ if(landing)document.body.classList.add('tried');
+ document.body.classList.add('withDot');
+ $('dot').style.left=x+'px';$('dot').style.top=y+'px'
+}
+space.addEventListener('pointermove',moveSpot);
+space.addEventListener('pointerdown',moveSpot);
+space.addEventListener('pointerleave',()=>{if(ready)document.body.classList.remove('withDot')});
 // A chord sends pointermove instead of a second pointerdown in browsers.
 // Consume it once, and suppress the pending single pat or drag on release.
 let chord=false;
@@ -719,7 +766,7 @@ space.onwheel=e=>{
  if(e.ctrlKey)return;
  e.preventDefault();
  const units=e.deltaMode===1?20:e.deltaMode===2?H:1;
- scrollSeal(e.deltaX*units,e.deltaY*units,e.timeStamp)
+ scrollSeal(e.deltaX*units,e.deltaY*units)
 };
 $('toy').onclick=e=>{if(e.detail===0)demo('ball')};
 function openFile(){
@@ -757,6 +804,7 @@ for(const type of ['pointerup','pointercancel'])document.addEventListener(type,(
  if(selecting||moveFile){selecting=false;moveFile=null;release()}
 });
 document.addEventListener('pointerdown',e=>{
+ if(!e.target.closest('#partners'))showPartners(false);
  if(!e.target.closest('#menu,#doc'))$('menu').hidden=true;
  if(!e.target.closest('#volume,#sound'))$('volume').hidden=true
 });
@@ -770,6 +818,7 @@ $('menu').onclick=async e=>{
 };
 $('filename').onchange=()=>{$('doc').lastChild.textContent=$('filename').value||'扑通.txt'};
 document.onkeydown=e=>{
+ if(e.key==='Escape'&&morePets.getAttribute('aria-expanded')==='true'){showPartners(false);morePets.focus();return}
  if(e.key==='Escape'){$('volume').hidden=$('file').hidden=$('menu').hidden=true;if(isPlay()){home();follow()}else resetCamera();return}
  if(e.target.isContentEditable||e.target.tagName==='INPUT'||e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();run(!playing)}
@@ -818,7 +867,7 @@ async function init(){
  if(location.pathname.includes('.app/Contents/Resources/')){
     $('macGet').hidden=$('winGet').hidden=true
  }
- if(/Win/.test(navigator.platform))$('macGet').before($('winGet'));
+ if(/Win/.test(navigator.platform)){$('macGet').before($('winGet'));$('homeMac').before($('homeWin'))}
  try{
    await Promise.all([setup(),atlas.decode()]);
    $('status').hidden=true;ready=true;if(desktop){startDesktop();return}route();linkPreview();

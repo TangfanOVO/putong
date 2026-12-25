@@ -52,7 +52,7 @@ partial class Seal {
         }
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("打开试玩和动作表",null,delegate{Process.Start(new ProcessStartInfo(page){UseShellExecute=true});});
-        menu.Items.Add("灵感来自 Bitan 的 Cat cursor",null,delegate{Process.Start("https://www.catcursor.space/");});
+        SetupUpdates(menu);
         menu.Items.Add("退出扑通",null,delegate{Close();});
         menu.Opening+=delegate{
             menuOpen=true;

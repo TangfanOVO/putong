@@ -18,7 +18,7 @@ function desktopInput(kind,x=0,y=0,a=0,b=0){
  switch(kind){
  case 'start':
    postedX=postedY=undefined;
-   petSize=a;previewSound(true);volume(b);petPress=null;trail.length=wheelTrail.length=0;
+   petSize=a;previewSound(true);volume(b);petPress=null;trail.length=0;shakeUntil=0;
    centerX=goalX=x;centerY=goalY=y;lastInput=[x,y];holdUntil=0;
    follow();return;
  case 'stop':run(false);petPress=null;previewSound(false);return;

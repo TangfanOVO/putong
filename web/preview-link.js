@@ -1,8 +1,14 @@
 // A locally opened preview owns only its page, never the whole browser.
 // The panel itself runs the same HTML and must never claim this link.
-function linkPreview(){
+async function linkPreview(){
  if(desktop || !('WebSocket' in window) || !/Mac|Win/.test(navigator.platform))return;
- if(location.protocol!=='file:'&&!['http://127.0.0.1:8756','http://localhost:8756'].includes(location.origin))return;
+ const online=location.origin==='https://tangfanovo.github.io'&&location.pathname.startsWith('/putong/');
+ if(!online&&location.protocol!=='file:'&&!['http://127.0.0.1:8756','http://localhost:8756'].includes(location.origin))return;
+ if(online){
+   // Opening the public homepage should never prompt visitors for LAN access.
+   try{if((await navigator.permissions.query({name:'local-network-access'})).state!=='granted')return}
+   catch{return}
+ }
  let socket=null,inside=false,timer=0,retry=0;
  const hovered=()=>!document.hidden&&document.documentElement.matches(':hover');
  function beat(){

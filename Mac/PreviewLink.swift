@@ -16,7 +16,7 @@ final class PreviewLink {
         ws.autoReplyPing = true
         ws.setClientRequestHandler(.main) { protocols,headers in
             let origin = headers.first { $0.name.lowercased()=="origin" }?.value.lowercased() ?? ""
-            let allowed = ["http://127.0.0.1:8756","http://localhost:8756","null","file://"].contains(origin)
+            let allowed = ["http://127.0.0.1:8756","http://localhost:8756","https://tangfanovo.github.io","null","file://"].contains(origin)
             let ok = allowed && protocols.contains("putong-preview-v1")
             return .init(status:ok ? .accept:.reject,subprotocol:ok ? "putong-preview-v1":nil)
         }
