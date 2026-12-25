@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly:AssemblyVersion("1.2.0.0")]
+[assembly:AssemblyVersion("1.2.1.0")]
 [assembly:AssemblyProduct("Putong")]
 
 sealed class PutongRelease {
@@ -26,7 +26,7 @@ sealed class PutongRelease {
     public bool prerelease {get;set;}
     public Asset[] assets {get;set;}
     const string FileName="Putong-Windows-x64.exe";
-    internal const string Endpoint="https://api.github.com/repos/TangfanOVO/putong/releases/latest";
+    internal const string Endpoint="https://github.com/TangfanOVO/putong/releases/latest/download/Putong-update.json";
     internal static readonly Version Current=Assembly.GetExecutingAssembly().GetName().Version;
     internal Version Number { get {return new Version(tag_name.Substring(1)+".0");} }
     internal bool Newer(string ignore){return tag_name!=ignore && Number>Current;}
@@ -44,6 +44,8 @@ sealed class PutongRelease {
         return item;
     }
     static async Task<byte[]> Get(string address,int limit){
+        // The .NET Framework compiler can inherit a TLS 1.0 default.
+        ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
         var req=(HttpWebRequest)WebRequest.Create(address);
         req.UserAgent="Putong-Windows";
         req.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
@@ -64,7 +66,7 @@ sealed class PutongRelease {
         }
     }
     internal static async Task<PutongRelease> Latest(){
-        var bytes=await Get(Endpoint,1000000);
+        var bytes=await Get(Endpoint,16384);
         var found=new JavaScriptSerializer().Deserialize<PutongRelease>(Encoding.UTF8.GetString(bytes));
         found.Package();
         return found;

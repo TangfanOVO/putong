@@ -1,6 +1,7 @@
 """Assemble the local player for both hosts. Only the standard library is needed."""
 import argparse
 import base64
+import hashlib
 import json
 from pathlib import Path
 from shutil import copyfile
@@ -36,12 +37,33 @@ print('Built',out/'scene.html')
 if args.site:
     site=out/'site'
     (site/'assets').mkdir(exist_ok=True,parents=True)
-    # Keep compressed bytes intact even on hosts that auto-decode .gz files.
+    # Independent, cacheable requests keep slow connections from blocking
+    # the whole page. Keep the single file as a retry path.
     for name in ('rig.gz','atlas.webp','directions.webp'):
         copyfile(assets/name,site/'assets'/('rig.bin' if name=='rig.gz' else name))
+    rig=(assets/'rig.gz').read_bytes()
+    revision=hashlib.sha256(rig).hexdigest()[:12]
+    parts=[]
+    step=240*1024
+    for i in range(0,len(rig),step):
+        path=f'assets/part-{i//step:02}.bin'
+        (site/path).write_bytes(rig[i:i+step])
+        parts.append(path+'?v='+revision)
     meta['directions']=None
+    meta['parts']=parts
     page=template.replace('STAGE_META',json.dumps(meta,ensure_ascii=False)).replace('STAGE_DATA','')
-    page=page.replace('data:image/webp;base64,THUMB_ATLAS','assets/atlas.webp')
+    page=page.replace('data:image/webp;base64,THUMB_ATLAS','assets/atlas.webp?v='+revision)
+    page=page.replace('async function setup()', (here/'site.js').read_text(encoding='utf-8')+'\nasync function setup()')
+    page=page.replace("(await fetch('assets/rig.bin')).body","await loadRig()")
+    page=page.replace('await Promise.all([setup(),atlas.decode()]);',
+                      "await setup(); if(!renderGPU)await atlas.decode(); document.getElementById('poster').remove();")
+    page=page.replace('<div id="stage">','<img id="poster" alt="" src="data:image/webp;base64,'+packed('first.webp')+'"><div id="stage">')
+    page=page.replace('</style>','''#poster{display:none;pointer-events:none}
+.landing #poster{display:block;position:absolute;left:53%;top:42.8%;width:85%;max-width:818px;max-height:70%;object-fit:contain;transform:translate(-50%,-50%)}
+.landing #status{top:auto;bottom:10%;text-align:center;white-space:nowrap}
+body:has(#poster) #dotHint{visibility:hidden}
+@media(max-width:740px){.landing #status{top:calc(37svh + 58px);bottom:auto}}
+</style>''')
     releases='https://github.com/TangfanOVO/putong/releases/latest/download/Putong-'
     for button,filename in [('macGet','macOS-arm64.zip'),('winGet','Windows-x64.exe')]:
         placeholder=f'id="{button}" hidden href="#"'

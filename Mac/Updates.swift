@@ -8,7 +8,7 @@ struct PutongRelease: Decodable {
     let tag_name: String, body: String?, draft: Bool, prerelease: Bool
     let assets: [Asset]
     static let filename = "Putong-macOS-arm64.zip"
-    static let endpoint = URL(string:"https://api.github.com/repos/TangfanOVO/putong/releases/latest")!
+    static let endpoint = URL(string:"https://github.com/TangfanOVO/putong/releases/latest/download/Putong-update.json")!
     var version: String { String(tag_name.dropFirst()) }
     var summary: String {
         let notes=(body ?? "").replacingOccurrences(of:"\r",with:"").trimmingCharacters(in:.whitespacesAndNewlines)
@@ -91,6 +91,7 @@ extension App {
         Task { @MainActor in
             do {
                 let data=try await PutongRelease.fetch(PutongRelease.endpoint)
+                guard data.count<=16384 else {throw PutongRelease.Problem.invalid}
                 let found=try JSONDecoder().decode(PutongRelease.self,from:data)
                 _=try found.asset()
                 let ignored=manual ? nil : defaults.string(forKey:"updates.ignored")
