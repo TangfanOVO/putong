@@ -1,0 +1,67 @@
+using System;
+using System.IO;
+using System.Diagnostics;
+using System.Drawing;
+using System.Windows.Forms;
+
+partial class Seal {
+    NotifyIcon tray;
+    int size=1,volume=2;
+    static readonly int[] sizes={15,21,28};
+    static readonly double[] volumes={0,.2,.42,.72};
+    string Prefs { get { return Path.Combine(data,"偏好.txt"); } }
+    void ReadPreferences(){
+        if(!File.Exists(Prefs))return;
+        int s,v;
+        var lines=File.ReadAllLines(Prefs);
+        if(lines.Length==2 && int.TryParse(lines[0],out s) && int.TryParse(lines[1],out v) &&
+            s>=0 && s<sizes.Length && v>=0 && v<volumes.Length){size=s;volume=v;}
+    }
+    void Save(){
+        File.WriteAllLines(Prefs,new[]{size.ToString(),volume.ToString()});
+    }
+    void SetupTray(){
+        var menu=new ContextMenuStrip();
+        tray=new NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Process.GetCurrentProcess().MainModule.FileName),
+            ContextMenuStrip=menu,Text="扑通 · 斑海豹",Visible=true};
+        var toggle=new ToolStripMenuItem();
+        toggle.Click+=delegate{paused=!paused;Refresh();};
+        tray.DoubleClick+=delegate{paused=!paused;Refresh();};
+        menu.Items.Add("扑通 · 斑海豹").Enabled=false;
+        menu.Items.Add(toggle);
+        var scaleMenu=new ToolStripMenuItem("大小");
+        var soundMenu=new ToolStripMenuItem("音效");
+        var actions=new ToolStripMenuItem("做个动作");
+        menu.Items.Add(scaleMenu);
+        menu.Items.Add(soundMenu);
+        menu.Items.Add(actions);
+        foreach(var title in new[]{"小","中","大"}){
+            int i=scaleMenu.DropDownItems.Count;
+            scaleMenu.DropDownItems.Add(title,null,delegate{size=i;Save();if(active)Input("size",new Point(),sizes[i]);});
+        }
+        foreach(var title in new[]{"静音","轻声","标准","响亮"}){
+            int i=soundMenu.DropDownItems.Count;
+            soundMenu.DropDownItems.Add(title,null,delegate{volume=i;Save();if(active)Input("volume",new Point(),volumes[i]);});
+        }
+        foreach(var title in new[]{"拍左鳍 · 左键","拍右鳍 · 右键","双鳍连拍 · 中键、左右键同按或双击","顶球 · 拖动","思考","打滚 · 滚轮","转晕","伸懒腰","叫一声","坐起","睡觉","睡醒","蹭蹭转圈"}){
+            int i=actions.DropDownItems.Count;
+            actions.DropDownItems.Add(title,null,delegate{
+                if(!ready || preview)return;
+                paused=false;Refresh();Input("action",new Point(),i);
+            });
+        }
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("打开试玩和动作表",null,delegate{Process.Start(new ProcessStartInfo(page){UseShellExecute=true});});
+        menu.Items.Add("灵感来自 Bitan 的 Cat cursor",null,delegate{Process.Start("https://www.catcursor.space/");});
+        menu.Items.Add("退出扑通",null,delegate{Close();});
+        menu.Opening+=delegate{
+            menuOpen=true;
+            if(active)Input("up");
+            toggle.Text=paused?"继续跟随":"暂停并隐藏";
+            actions.Enabled=ready && !preview;
+            for(int i=0;i<sizes.Length;i++)((ToolStripMenuItem)scaleMenu.DropDownItems[i]).Checked=i==size;
+            for(int i=0;i<volumes.Length;i++)((ToolStripMenuItem)soundMenu.DropDownItems[i]).Checked=i==volume;
+        };
+        menu.Closed+=delegate{held=0;lastClick=0;menuOpen=false;};
+    }
+}

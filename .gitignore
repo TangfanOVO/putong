@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+*.pyc
+/dist/
+/build*/
+*.nupkg
+*.app/
+*.exe
+*.dll
+*.blend*
+*.npz

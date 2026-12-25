@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="SEAL_LOGO">
+<title>扑通 · 斑海豹光标</title>
+<style>
+:root{--sea:#e4eef1;--ink:#172d37;--soft:#4d6771;--mint:#96dfd2;--accent:#08786f;--line:#c7d9de;--paper:#f5fafb;color:var(--ink);background:var(--sea);font:15px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;accent-color:var(--accent)}
+*{box-sizing:border-box}body,h1,p,h2{margin:0}body{user-select:none;-webkit-user-select:none}
+button,input{font:inherit;color:inherit}button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{border:none;background:transparent;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:.38em;border-radius:30px;font-weight:550;white-space:nowrap;transition:background-color 120ms}
+button:hover,a:hover{background:#ffffff8c}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+[hidden]{display:none!important}
+header,.brand,nav,.controls,.line,.words,.aim,.choice{display:flex;align-items:center}
+header{height:78px;padding:0 2.6vw;gap:16px;position:relative;z-index:3}
+.brand{font-size:21px;letter-spacing:.065em;font-weight:720;gap:9px;margin-right:auto}
+.brand img{width:43px;height:43px}
+.brand small{font-size:14px;font-weight:520;letter-spacing:.08em;color:var(--soft);margin-left:2px}
+nav,.choice{gap:5px}nav button,.choice button,.pill,.chip{min-height:41px;padding:0 17px}
+nav button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 2px #3152680c}
+.controls{gap:5px}.round,.avatar{width:42px;height:42px;flex-shrink:0}.controls .round{color:#294550}
+.avatar{display:block;border-radius:50%;outline:2px solid #35998b;outline-offset:2px;background:#fff;overflow:hidden;position:relative;margin-left:7px}
+.avatar .thumb{position:absolute;left:-85%;top:-76%;width:251%}
+.controlLine{height:21px;width:1px;background:#b2cbd0;margin:0 9px}
+#play{height:calc(100dvh - 78px);min-height:344px;display:grid;grid-template-rows:minmax(0,1fr) auto;position:relative}
+#space,#view{position:relative;min-width:0;overflow:hidden;touch-action:none}
+#stage{position:absolute;inset:0;pointer-events:none}
+#stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+#preview{max-width:100%;height:100%}
+#doc{position:absolute;right:2.5%;top:15px;flex-direction:column;border-radius:10px;padding:6px 9px;font-size:12px;color:#294550;gap:8px;font-weight:450}
+#doc svg{width:45px;height:53px;stroke-width:1.25;filter:drop-shadow(1px 2px 2px #31526821)}
+#moves{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));padding:2px 2.3vw 3.2vh;gap:.15vw;margin:auto;width:100%;max-width:1740px;position:relative;z-index:2}
+#moves button{border-radius:13px;position:relative;display:flex;flex-direction:column;gap:2px;padding:4px 0 6px;color:#425b66;font-size:clamp(12px,1.04vw,16px)}
+#moves button[aria-pressed=true]{font-weight:700;color:#0c302e}
+#moves button::before{position:absolute;background:#93ddcf;width:78%;height:19%;content:'';bottom:32%;border-radius:100%;opacity:0}
+#moves button[aria-pressed=true]::before{opacity:1}
+.thumb{display:block;aspect-ratio:144/112;background-repeat:no-repeat;background-size:3000% 2900%;width:100%;position:relative;pointer-events:none}
+#moves .thumb{max-width:138px;filter:drop-shadow(1px 3px 2px #28495e2e)}
+#moves button:hover .thumb{transform:translateY(-3px)}
+#toy{position:absolute;filter:drop-shadow(0 5px 2px #22495432);width:45px;height:45px;right:20%;top:58%;cursor:grab}
+#toy svg{height:100%;width:100%;stroke:none}
+#sheet{padding:0 2.75vw 32px}#player{display:grid;grid-template-columns:minmax(0,1fr) clamp(382px,34vw,540px);gap:3.5vw;min-height:450px;height:max(490px,57vh);max-height:710px;padding-bottom:24px}
+#view{cursor:grab;border-radius:12px}#view:active{cursor:grabbing}#panel{display:flex;flex-direction:column;justify-content:space-evenly;gap:16px}
+#clips,.choice{display:flex;flex-wrap:wrap;gap:7px}
+.chip,.choice button,.pill,#panel .round{background:var(--paper);font-size:14px;min-height:38px;padding:0 14px}
+#panel .round{padding:0}
+#panel button[aria-pressed=true]{background:var(--mint);color:#0c3b37}
+#panel button:hover{background:white}
+#dirs{display:grid;grid-template-columns:repeat(3,42px);gap:6px}
+#dirs svg{width:19px;height:19px}#dirs #center{color:var(--accent);background:transparent}
+#dirs #center svg{width:17px;height:17px}
+.aim{gap:18px}.aim .line{gap:6px}.aim .pill{font-size:13px;padding:0 11px}.choice{margin-bottom:12px}.choice button{padding:0 12px}
+.line{gap:9px;flex-wrap:wrap}.line #stamp{margin-left:11px;color:var(--soft);font-variant-numeric:tabular-nums;font-size:14px}
+#bar{width:100%;margin:9px 0 0;cursor:pointer;display:block;height:24px}
+#rows{border-top:1px solid var(--line)}
+.group{border-bottom:1px solid var(--line);padding:19px 0 18px}
+.group h2{font-weight:650;font-size:16px;display:flex;align-items:baseline;gap:14px}.group h2 button{font-size:17px}
+.group h2 .expand{font-size:13px;color:var(--accent);margin-left:auto;padding:5px 11px}.group h2 span{font-size:13px;color:var(--soft);font-weight:400}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:3px;margin-top:8px}
+.strip.compact{grid-template-columns:repeat(16,minmax(0,1fr))}.strip button{border-radius:9px;position:relative}.strip button[aria-current=true]{box-shadow:inset 0 0 0 2px var(--accent);background:#ffffff7a}
+.strip button .thumb{filter:drop-shadow(1px 2px 1px #264e6024)}
+#file,.menu{position:absolute;z-index:3;box-shadow:0 16px 62px #17394626,0 2px 5px #17394617;overflow:hidden;border-radius:13px;background:var(--paper);border:1px solid #bdd3d8}
+#file{top:3%;right:10%;width:min(335px,83vw)}
+#file .line{justify-content:space-between;padding:5px 14px;background:#d8e8eb;font-size:13px;cursor:grab;touch-action:none}
+#file input{border:0;background:none;width:13em}.close{width:27px;height:27px}
+#text{min-height:127px;user-select:text;-webkit-user-select:text;cursor:text;padding:15px 18px;line-height:1.85;outline:none;font-size:14px;background:white;white-space:pre-wrap}
+#text::selection{background:var(--mint)}
+.menu{padding:6px;min-width:132px}.menu button{border-radius:7px;display:flex;width:100%;justify-content:start;padding:7px 10px;font-size:14px}
+.menu button:hover{background:#d5ede9}
+#volume{right:5%;top:67px;z-index:5;padding:12px 17px}#volume input{width:139px}
+#feedback{position:absolute;left:50%;top:3%;translate:-50% 0;pointer-events:none;padding:7px 15px;border-radius:25px;color:#34565d;background:#ffffffbe;opacity:0;transition:opacity .2s;font-size:13px}
+#feedback.visible{opacity:1}
+#status{position:absolute;top:46%;left:50%;translate:-50%;font-size:14px;color:var(--soft)}
+@media(max-width:980px){
+ header{gap:8px;padding:0 20px}.brand small{display:none}.controls{gap:1px}
+ #player{gap:14px;grid-template-columns:minmax(0,1fr) 355px}#panel .round{width:36px;height:36px;min-height:36px}
+ #dirs{grid-template-columns:repeat(3,36px)}.choice button,.chip,.pill{font-size:13px;padding:0 11px}.aim{gap:15px}
+}
+@media(max-width:740px){
+ header{height:61px;gap:4px;padding:0 12px}.brand{font-size:17px;gap:2px}.brand img{width:33px;height:33px}.controls .round{height:34px;width:34px}nav{gap:0}nav button{font-size:13px;padding:0 10px;min-height:34px}.avatar,.controlLine{display:none}
+ #play{height:calc(100dvh - 61px)}
+ #moves{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:0 8px max(10px,env(safe-area-inset-bottom))}#moves button{flex:none;width:clamp(65px,17vw,88px);scroll-snap-align:start}
+ #doc{top:5px;right:2%;font-size:11px}#doc svg{width:33px;height:39px}
+ #toy{width:34px;height:34px;right:10%;top:67%}
+ #sheet{padding:0 15px 22px}#player{display:block;height:auto;max-height:none;min-height:0;padding-bottom:20px}#view{height:clamp(220px,36vh,400px)}#panel{gap:14px}#clips{gap:5px}
+ .chip,.choice button,.pill{min-height:32px;padding:0 10px;font-size:13px}#clips{gap:5px}#clips .chip{padding:0 8.5px}#dirs{gap:4px}.aim{justify-content:space-evenly}
+ #bar{margin-top:3px}.strip{grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}.strip.compact{grid-template-columns:repeat(8,minmax(0,1fr))}.line #stamp{font-size:13px}
+ #file{right:7%}#volume{top:54px}
+}
+@media(max-width:379px){.brand span{display:none}.controls .round{width:30px}nav button{padding:0 8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Compact neutral Mac playground with a single warm selection colour. */
+:root{--sea:#ebebeb;--ink:#161616;--soft:#595959;--paper:#fafaf8;--mint:#ffbf36;--accent:#272727;--line:#d4d4d3}
+header{height:74px;gap:18px;padding-inline:2.5vw}
+.brand,.controls .round,nav button,#moves button,#doc{color:var(--ink)}
+.brand{letter-spacing:0;gap:7px}.brand small{font-weight:600;color:#181818;font-size:17px;letter-spacing:0}
+nav button[aria-pressed=true]{font-weight:680;box-shadow:none}
+.avatar{outline-color:#ffb400}.controlLine{background:#c6c6c6}
+#play{height:calc(100dvh - 74px)}
+#moves{padding-inline:2vw;padding-bottom:2.65vh;gap:.3vw}
+#moves button{font-size:clamp(13px,1.04vw,16px);font-weight:500}
+#moves button[aria-pressed=true],#panel button[aria-pressed=true]{color:#141414}
+#moves button:before{background:var(--mint);width:76%;border:1.5px solid #fff}
+#moves .thumb{filter:drop-shadow(0 4px 2px #12121222)}
+#doc{right:2%;top:0}#doc svg{width:42px}
+#toy{right:21%;top:53%}
+#file,.menu{border-color:#0002;background:#f8f8f8;box-shadow:0 16px 50px #0002,0 2px 7px #0001}
+#file .line{position:relative;justify-content:center;padding:8px 74px;background:#f4f4f4;border-bottom:1px solid #ddd}
+#file input{text-align:center;font-weight:600;width:100%}
+#file .close{position:absolute;left:13px;top:11px;border-radius:50%;height:13px;width:13px;color:transparent;background:#ff5f57;box-shadow:20px 0 #ffbd2e,40px 0 #28c840;font-size:12px}
+#file .close:hover{color:#631e16}
+#text{color:#171717;line-height:1.75;font-size:16px;min-height:140px}
+#text::selection{background:#bdd9ff}
+.menu button:hover{background:#e3e3e3}
+#feedback{color:#353535;background:#ffffffd4}
+.download{padding:9px 15px;background:#191919;color:white;display:inline-flex;align-items:center;gap:6px;border-radius:24px;text-decoration:none;font-size:14px;font-weight:550;white-space:nowrap}
+.download+.download{background:#dedede;color:var(--ink)}
+.download:hover{background:#383838;color:white}
+.download svg{height:16px;width:16px}
+@media(max-width:980px){header{gap:7px}.brand small{display:none}.download{padding-inline:11px}.download+.download{display:none}}
+@media(max-width:740px){header{height:61px;gap:3px}.brand{gap:2px}#play{height:calc(100dvh - 61px)}.download{display:none}#doc svg{width:32px}#moves button{font-size:12px}}
+html.desktop,html.desktop body,html.desktop #play,html.desktop #space{background:transparent!important;margin:0;padding:0;min-height:0;overflow:hidden;width:100vw;height:100vh}
+html.desktop #play{display:block}
+html.desktop header,html.desktop #play>:not(#space),html.desktop #space>:not(#stage),html.desktop #status,html.desktop #sheet{display:none!important}
+.credit{position:absolute;bottom:0;left:50%;transform:translateX(-50%);padding:2px 9px 5px;color:#606060;font:12px/1.25 -apple-system,sans-serif;text-decoration:none;white-space:nowrap}
+.credit:hover{text-decoration:underline}
+#moves{padding-bottom:max(24px,3vh)}
+html.desktop .credit{display:none}
+</style>
+<body>
+<header>
+<div class="brand"><img src="SEAL_LOGO" width="43" height="43" alt=""><span>扑通</span><small>海豹光标</small></div>
+<nav><button id="playTab">试玩</button><button id="sheetTab">动作表</button><button id="rigTab">骨架</button></nav>
+<div class="controls"><i class="controlLine"></i><button class="round" id="sound" aria-label="声音" title="声音"></button><button class="round" id="size" title="切换光标大小" aria-label="切换光标大小"></button>
+<a class="avatar" href="#sheet/idle" aria-label="查看斑海豹动作" title="斑海豹 · 查看动作"><i class="thumb"></i></a></div>
+<a class="download" id="macGet" hidden href="#" download="扑通·Mac.zip" title="下载 Mac 桌面版"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Mac 版</a>
+<a class="download" id="winGet" hidden href="#" download="扑通.exe" title="下载 Windows x64 单文件版"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Windows 版</a>
+</header>
+<section id="volume" class="menu" hidden><input id="level" aria-label="音量" type="range" min="0" max="100" value="45"></section>
+<main id="play">
+<div id="space">
+ <div id="stage"><canvas id="world"></canvas><canvas id="overlay"></canvas></div>
+ <button id="doc" aria-label="打开扑通文本"><svg viewBox="0 0 42 52"><path fill="white" stroke="#b2c8cf" d="M2 1h25l13 13v36H2Z"/><path fill="#d5e3e9" stroke="#b2c8cf" d="M27 1v13H40Z"/><path stroke="#aec6cd" d="M8 21h25M8 26h25M8 31h14"/><text fill="#6d8993" stroke="none" font-size="8" x="13" y="45">TXT</text></svg>扑通.txt</button>
+ <button id="toy" title="拖动彩球" aria-label="拖动彩球" hidden><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#fff5db"/><path fill="#f56f55" d="M2 24A22 22 0 0 1 33 4Q20 6 18 19Z"/><path fill="#37a9bc" d="M18 19Q36 12 45 18A22 22 0 0 1 38 41Q36 30 18 19"/><path fill="#f8b93d" d="M18 19Q23 38 17 45A22 22 0 0 1 5 35Q9 32 18 19"/><circle cx="18" cy="19" r="5" fill="#fff2ce"/></svg></button>
+ <div id="feedback" role="status"></div>
+</div>
+<section id="file" hidden><div class="line"><input aria-label="文件名" id="filename" value="扑通.txt"><button class="close" title="关闭" aria-label="关闭">×</button></div><div id="text" contenteditable="plaintext-only" spellcheck="false">豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭豹🦭。</div></section>
+<div id="menu" class="menu" hidden><button data-op="open">打开</button><button data-op="rename">重命名</button><button data-op="copy">复制文本</button><button data-op="save">保存文本</button></div>
+<div id="moves" role="group" aria-label="动作试玩"></div>
+<a class="credit" target="_blank" rel="noopener noreferrer" href="https://www.catcursor.space/">灵感来自 Bitan Paul 的 Cat cursor ↗</a>
+</main>
+<main id="sheet" hidden>
+<div id="player">
+<div id="view" aria-label="拖动旋转，滚轮缩放，双击复位"></div>
+<section id="panel">
+<div id="clips" class="choice" role="group" aria-label="动作"></div>
+<div>
+<div class="line"><button class="round" id="prev" aria-label="上一帧"></button><button class="round" id="toggle"></button><button class="round" id="next" aria-label="下一帧"></button><span id="stamp"></span></div>
+<input aria-label="动画帧" id="bar" type="range" min="0" step="1">
+</div>
+<div class="aim"><div id="dirs" role="group" aria-label="方向"></div><div><div id="speeds" class="choice" role="group" aria-label="播放速度"></div><div class="line"><button class="pill" id="bones"></button><button class="pill" id="saveSheet" title="按当前方向导出透明 PNG 帧表">导出帧表</button></div></div></div>
+</section></div>
+<div id="rows"></div>
+</main>
+<p id="status">正在唤醒小海豹…</p>
+<script id="packed" type="application/octet-stream">STAGE_DATA</script>
+<script>
+const meta=STAGE_META;
+const atlasURL="data:image/webp;base64,THUMB_ATLAS";
+PLAYER_CODE
+</script>
+</body></html>

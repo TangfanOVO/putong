@@ -1,0 +1,59 @@
+# 从源码构建扑通
+
+以下命令在仓库根目录运行。构建脚本使用 Python 3.9 或更新版本的标准库。网页和桌面端共用同一份离线场景。
+
+## 共用播放器
+
+```sh
+python3 web/build.py
+```
+
+打开 `dist/scene.html` 即可调试。修改着色器、交互、音效或动效后重新运行此命令。浏览器支持 WebGL 2 时直接渲染蒙皮网格，否则使用预渲染动作帧。
+
+`web/assets/rig.gz` 是播放器用的压缩几何和骨架动画数据，二进制字段见 `web/play.js` 的 setup 函数。`motions.bin` 保存连续短跳和转身。动作索引、取景和骨架信息在 `scene.json`，两张 WebP 用于缩略图和低配播放。重新构建不依赖 Blender。
+
+## macOS
+
+在装有 Xcode 命令行工具、macOS 14 或更新版本的 Apple 芯片 Mac 上运行。
+
+```sh
+bash Mac/build.sh
+dist/扑通.app/Contents/MacOS/Putong --self-test
+```
+
+脚本编译 Swift，加入播放器、图标和许可，做本地签名，生成 `dist/扑通.app` 与 `dist/扑通·Mac.zip`。自测期间不会接收真实鼠标输入。
+
+## Windows x64
+
+在有 .NET Framework 4.8、Edge WebView2 运行时和 Python 的 Windows 系统上运行。以下是 PowerShell 命令。准备脚本先核对 NuGet 包的 SHA-256，再提取绑定库、加载器以及对应的许可文本。
+
+```powershell
+python web/build.py
+$pkg = 'microsoft.web.webview2.1.0.3650.58.nupkg'
+Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3650.58/$pkg" -OutFile $pkg
+python Windows/package.py build-win --prepare $pkg
+.\build-win\build.cmd
+python Windows/package.py build-win
+```
+
+发布文件为 `dist\Putong-Windows-x64.exe`。自测请从这个目录运行，确认旁边没有 DLL。测试时保持当前桌面窗口位置不变，以便比较海豹出现前后的系统鼠标命中结果。
+
+```powershell
+$p = Start-Process -FilePath .\dist\Putong-Windows-x64.exe -ArgumentList '--self-test' -Wait -PassThru
+$p.ExitCode
+Get-Content .\dist\self-test.txt -Tail 10
+```
+
+退出码应为 0，日志最后一行应为 PASS。自测包括按键组合、拖动、滚动、睡眠、像素透明度和两次系统命中检测。它只渲染自己的面板，使用模拟事件驱动动作，不会点击其他程序。验收数据保存在 dist 下，分发时只需复制 exe。
+
+## 动作 GIF
+
+需要 Node.js、playwright-core、Chrome 和 FFmpeg。在 macOS 上渲染时使用苹方。下面的帧序列来自实时 3D 模型，片中包含原作署名。
+
+```sh
+npm install --prefix build-reel playwright-core
+export NODE_PATH="$PWD/build-reel/node_modules"
+export CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+node web/gallery.cjs dist/scene.html build-reel/frames
+ffmpeg -framerate 20 -i build-reel/frames/%04d.png -filter_complex '[0:v]fps=15,scale=360:-2:flags=lanczos,split[v][p];[p]palettegen=max_colors=128:stats_mode=full:reserve_transparent=1[pal];[v][pal]paletteuse=dither=none:diff_mode=rectangle' -loop 0 -final_delay 7 dist/Putong-actions.gif
+```
