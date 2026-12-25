@@ -67,3 +67,12 @@ ffmpeg -framerate 20 -i build-reel/frames/%04d.png -filter_complex '[0:v]fps=15,
 3. 发布说明第一段用纯文字概述变化，最多 320 字。用空行分开下载链接和致谢。先备齐两个包，再设为最新正式版。已发布的版本请勿覆盖，修复时递增版本。
 
 两端通过 `https://github.com/TangfanOVO/putong/releases/latest/download/Putong-update.json` 查询更新，只使用固定仓库、数字版本和对应的文件名。下载后比对清单中的 SHA-256，信任来源是这个 GitHub 仓库及其发布权限。Mac 还检查应用标识、本地代码签名和包内版本。Windows 检查程序集版本及产品名。
+
+## 仓库封面
+
+使用生成分享图时的同一套环境，执行下面的命令。三只海豹各演示一组动作，首尾衔接。
+
+```sh
+node web/gallery.cjs dist/scene.html build-reel/banner banner
+ffmpeg -framerate 15 -i build-reel/banner/%04d.png -filter_complex '[0:v]split[v][p];[p]palettegen=max_colors=160:stats_mode=full[pal];[v][pal]paletteuse=dither=none:diff_mode=rectangle' -loop 0 -final_delay 7 docs/preview.gif
+```

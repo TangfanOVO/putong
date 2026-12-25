@@ -1,16 +1,12 @@
 # 扑通 · 斑海豹光标
 
+[![扑通的 17 个小动作，点图在线逗豹](docs/preview.gif)](https://tangfanovo.github.io/putong/)
+
 一只追着鼠标跑的胖海豹。它用肚子一弹一弹地赶路，拖东西的时候用脑袋顶球。你停下来，它就趴下睡了。
 
 **[在线逗豹](https://tangfanovo.github.io/putong/)**　·　[直接进试玩场](https://tangfanovo.github.io/putong/#play)　·　[逐帧看动作](https://tangfanovo.github.io/putong/#sheet/idle)
 
-**原作致谢**　灵感来自 [Bitan Paul](https://buymeacoffee.com/bitanpaul) 的 [Cat cursor](https://www.catcursor.space/)。小动物跟随鼠标、点按伸爪、拖动玩球和试玩页的动作展示都参考了它。推荐去[原作试玩页](https://cat-cursor-xi.vercel.app/)逗逗小猫。
-
-[下载 Windows 单文件版](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-Windows-x64.exe)　·　[下载 Mac 版](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-macOS-arm64.zip)　·　[下载离线试玩页](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-Playground.html)
-
-![一只斑海豹依次演示 17 个动作](docs/putong.gif)
-
-[保存分享 GIF](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-actions.gif)　·　[保存高清 GIF](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-actions-HD.gif)　·　[全部版本](https://github.com/TangfanOVO/putong/releases)
+[下载 Windows 单文件版](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-Windows-x64.exe)　·　[下载 Mac 版](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-macOS-arm64.zip)　·　[下载离线试玩页](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-Playground.html)　·　[全部版本](https://github.com/TangfanOVO/putong/releases)
 
 ## 怎么用
 
@@ -52,6 +48,10 @@ Mac 触控板可以用双指点按当右键，双指滑动当滚轮。菜单里�
 本地试玩页和桌面版通过本机回环地址 `127.0.0.1:48756` 交换进入和离开状态，避免两只海豹重叠。浏览器若禁止本机连接，可以手动暂停桌面版。
 
 Windows 首次启动会自动释放随程序打包的组件和离线场景。默认存放在 `%LOCALAPPDATA%\Putong`。把 exe 放进名为「扑通」的可写文件夹，运行文件、偏好和缓存就会放进旁边的「数据」目录。分给朋友时发 exe 即可。
+
+## 原作与致谢
+
+扑通的灵感来自 [Bitan Paul](https://buymeacoffee.com/bitanpaul) 的 [Cat cursor](https://www.catcursor.space/)。小动物跟随鼠标、点按伸爪、拖动玩球和试玩页的动作展示都参考了它。推荐去[原作试玩页](https://cat-cursor-xi.vercel.app/)逗逗小猫。
 
 ## 源码与许可
 
