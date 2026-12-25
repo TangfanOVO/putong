@@ -35,6 +35,7 @@ page=page.replace('STAGE_DATA',packed('rig.gz')).replace('THUMB_ATLAS',packed('a
 print('Built',out/'scene.html')
 
 if args.site:
+    from compact import compact_rig
     site=out/'site'
     (site/'assets').mkdir(exist_ok=True,parents=True)
     # Independent, cacheable requests keep slow connections from blocking
@@ -43,20 +44,26 @@ if args.site:
         copyfile(assets/name,site/'assets'/('rig.bin' if name=='rig.gz' else name))
     rig=(assets/'rig.gz').read_bytes()
     revision=hashlib.sha256(rig).hexdigest()[:12]
+    rig=compact_rig(rig)
     parts=[]
     step=240*1024
     for i in range(0,len(rig),step):
-        path=f'assets/part-{i//step:02}.bin'
+        path=f'assets/start-{i//step:02}.bin'
         (site/path).write_bytes(rig[i:i+step])
         parts.append(path+'?v='+revision)
     meta['directions']=None
     meta['parts']=parts
     page=template.replace('STAGE_META',json.dumps(meta,ensure_ascii=False)).replace('STAGE_DATA','')
     page=page.replace('data:image/webp;base64,THUMB_ATLAS','assets/atlas.webp?v='+revision)
-    page=page.replace('async function setup()', (here/'site.js').read_text(encoding='utf-8')+'\nasync function setup()')
-    page=page.replace("(await fetch('assets/rig.bin')).body","await loadRig()")
+    page=page.replace('async function setup()', (here/'site.js').read_text(encoding='utf-8')+'\nasync function setup(full=false)')
+    page=page.replace("(await fetch('assets/rig.bin')).body","await loadRig(full)")
+    page=page.replace('const atlas=new Image();','const atlas=new Image();atlas.fetchPriority="low";')
     page=page.replace('await Promise.all([setup(),atlas.decode()]);',
-                      "await setup(); if(!renderGPU)await atlas.decode(); document.getElementById('poster').remove();")
+                      """await setup();
+   if(!renderGPU)await atlas.decode();
+   else if(!navigator.connection?.saveData)
+     setTimeout(()=>setup(true).then(repaint).catch(()=>{}),500);
+   document.getElementById('poster').remove();""")
     page=page.replace('<div id="stage">','<img id="poster" alt="" src="data:image/webp;base64,'+packed('first.webp')+'"><div id="stage">')
     page=page.replace('</style>','''#poster{display:none;pointer-events:none}
 .landing #poster{display:block;position:absolute;left:53%;top:42.8%;width:85%;max-width:818px;max-height:70%;object-fit:contain;transform:translate(-50%,-50%)}

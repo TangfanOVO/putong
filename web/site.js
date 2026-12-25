@@ -1,6 +1,11 @@
 // Included only in the hosted page. A WebGL browser can start before
 // the thumbnail atlas finishes downloading.
-async function loadRig(){
+async function loadRig(full){
+ if(full){
+   const response=await fetch('assets/rig.bin?v='+meta.parts[0].split('=')[1]);
+   if(!response.ok)throw Error('HTTP '+response.status);
+   return response.body
+ }
  let completed=0;
  const pieces=await Promise.all(meta.parts.map(async path=>{
    for(let attempt=0;attempt<2;attempt++){
