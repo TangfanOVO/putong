@@ -41,7 +41,7 @@ partial class Seal : Window {
     }
     Seal(bool test) {
         testing=test;
-        Title="扑通 · 斑海豹";
+        Title="扑通 · 海豹光标";
         WindowStyle=WindowStyle.None;
         ResizeMode=ResizeMode.NoResize;
         Width=218; Height=210; Left=24; Top=24;
@@ -148,6 +148,7 @@ partial class Seal : Window {
         GetCursorPos(out last);
         Position(last.X/scale,-last.Y/scale);
         active=true;
+        Input("pet",new Pixel(),pet);
         Input("start",last,sizes[size],volumes[volume]);
         Listen(true);
     }

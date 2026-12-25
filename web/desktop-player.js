@@ -22,6 +22,7 @@ function desktopInput(kind,x=0,y=0,a=0,b=0){
    centerX=goalX=x;centerY=goalY=y;lastInput=[x,y];holdUntil=0;
    follow();return;
  case 'stop':run(false);petPress=null;previewSound(false);return;
+ case 'pet':selectPet(a===1);return;
  case 'size':petSize=a;postedX=undefined;repaint();return;
  case 'volume':volume(a);if(a>0)sound('pat',.55);return;
  case 'action':

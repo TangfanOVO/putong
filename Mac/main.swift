@@ -25,6 +25,8 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
         if inside {app.stopInput();app.panel.orderOut(nil)}
         else if !app.paused {app.startInput()}
     }
+    var pet = 0
+    let petNames = ["斑海豹","竖琴海豹 · 雪团"]
     var size = 21.0, volume = 0.42
     let sizes = [15.0, 21.0, 28.0]
     let volumes = [0.0, 0.2, 0.42, 0.72]
@@ -43,9 +45,9 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
             }
             if let s = defaults.object(forKey:"seal.size") as? Double, sizes.contains(s) { size=s }
             if let v = defaults.object(forKey:"seal.volume") as? Double, volumes.contains(v) { volume=v }
+            pet = defaults.integer(forKey:"seal.pet") == 1 ? 1 : 0
             status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
             status.button?.image = sealSymbol()
-            status.button?.toolTip = "扑通 · 斑海豹"
             refreshMenu()
             startUpdates()
         }
@@ -127,6 +129,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
     func startInput(){
         guard initialized, motion==nil, !paused, !previewing else {return}
         last=NSEvent.mouseLocation;position(last);panel.orderFrontRegardless()
+        input("pet",.zero,Double(pet))
         input("start",last,size,volume)
         let timer=Timer(timeInterval:1.0/60,repeats:true){ [weak self] _ in
             guard let app=self,!app.menuOpen else {return}
@@ -184,7 +187,15 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
         @discardableResult func item(_ title:String,_ action:Selector?,_ target:NSMenu?=nil)->NSMenuItem {
             let it=NSMenuItem(title:title,action:action,keyEquivalent:"");it.target=self;(target ?? menu).addItem(it);return it
         }
-        item("扑通 · 斑海豹",nil)
+        let title="扑通 · "+petNames[pet]
+        status.button?.toolTip = title
+        item(title,nil)
+        let species=NSMenu()
+        item("品种",nil).submenu=species
+        for (i,name) in petNames.enumerated(){
+            let it=item(name,#selector(selectPet(_:)),species);it.tag=i
+            if pet==i {it.state = .on}
+        }
         item(paused ? "继续跟随":"暂停并隐藏",#selector(toggle))
         let scaleMenu=NSMenu(),volMenu=NSMenu()
         item("大小",nil).submenu=scaleMenu
@@ -209,6 +220,11 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
         item("退出扑通",#selector(quit)).keyEquivalent="q"
         status.menu=menu
     }
+    @objc func selectPet(_ it:NSMenuItem){
+        pet=it.tag
+        defaults.set(pet,forKey:"seal.pet")
+        input("pet",.zero,Double(pet));refreshMenu()
+    }
     @objc func resize(_ it:NSMenuItem){
         size=sizes[it.tag];defaults.set(size,forKey:"seal.size")
         input("size",.zero,size);refreshMenu()
@@ -222,7 +238,12 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
         if paused {toggle()}
         input("action",NSEvent.mouseLocation,Double(it.tag))
     }
-    @objc func preview(){ NSWorkspace.shared.open(page) }
+    @objc func preview(){
+        var url=URLComponents(url:page,resolvingAgainstBaseURL:false)
+        url?.queryItems=[URLQueryItem(name:"pet",value:pet==1 ? "harp":"spotted")]
+        url?.fragment="play"
+        NSWorkspace.shared.open(url?.url ?? page)
+    }
     @objc func toggle(){
         paused.toggle()
         if paused {stopInput();panel.orderOut(nil)} else { startInput() }
@@ -255,6 +276,12 @@ extension App {
           desktopInput('up',410,-300);
           desktopInput('right',410,-300);
           assert(key==='right','secondary click');
+          if(gl){
+            desktopInput('pet',0,0,1);draw();
+            assert(harp && key==='right' && !gl.getError(),'harp switch');
+            desktopInput('pet',0,0,0);draw();
+            assert(!harp && key==='right' && !gl.getError(),'spotted switch');
+          }
           desktopInput('wheel',410,-300,0,15);
           assert(key==='roll','two finger scroll');
           follow();for(let n=0;n<370;n++)advance(1/60);

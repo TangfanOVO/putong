@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="SEAL_LOGO">
 <title>扑通 · 斑海豹光标</title>
-<meta name="description" content="在桌面上养一只斑海豹。移动鼠标让它追着灰点跳，拖一拖顶球，滚一滚翻身。支持 Mac 和 Windows。">
+<meta name="description" content="在桌面上养一只斑海豹或竖琴海豹。移动鼠标让它追着灰点跳，拖一拖顶球，滚一滚翻身。支持 Mac 和 Windows。">
 <style>
 :root{--sea:#e4eef1;--ink:#172d37;--soft:#4d6771;--mint:#96dfd2;--accent:#08786f;--line:#c7d9de;--paper:#f5fafb;color:var(--ink);background:var(--sea);font:15px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;accent-color:var(--accent)}
 *{box-sizing:border-box}body,h1,p,h2{margin:0}body{user-select:none;-webkit-user-select:none}
@@ -21,7 +21,12 @@ nav,.choice{gap:5px}nav button,.choice button,.pill,.chip{min-height:41px;paddin
 nav button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 2px #3152680c}
 .controls{gap:5px}.round,.avatar{width:42px;height:42px;flex-shrink:0}.controls .round{color:#294550}
 .avatar{display:block;border-radius:50%;outline:2px solid #35998b;outline-offset:2px;background:#fff;overflow:hidden;position:relative;margin-left:7px}
-.avatar .thumb{position:absolute;left:-85%;top:-76%;width:251%}
+.avatar img{width:100%;height:100%;display:block}
+button.avatar{padding:0;outline-color:transparent;margin-left:0;background:#fff9}
+#harp{background:#d8e8ef}
+button.avatar[aria-pressed=true]{outline-color:#ffb400}
+button.avatar:focus-visible{box-shadow:0 0 0 5px #5182a9}
+
 .controlLine{height:21px;width:1px;background:#b2cbd0;margin:0 9px}
 #play{height:calc(100dvh - 78px);min-height:344px;display:grid;grid-template-rows:minmax(0,1fr) auto;position:relative}
 #space,#view{position:relative;min-width:0;overflow:hidden;touch-action:none}
@@ -156,6 +161,8 @@ a.brand{text-decoration:none;white-space:nowrap;border-radius:9px}
 @media(max-width:430px){
  .brand span{display:none}nav button{padding-inline:7px}
 }
+@media(max-width:400px){#partners .avatar{margin:0 2px;width:26px;height:26px}.controls .round{width:28px}header{padding-inline:5px}nav button{padding-inline:5px}}
+@media(max-width:360px){.brand img{width:24px;height:24px}nav button{padding-inline:3px}.controls .round{width:24px}#partners .avatar{width:23px;height:23px}}
 @media(max-width:340px){.controls .round{width:26px}nav button{padding-inline:5px}header{padding-inline:6px}}
 body:not(.landing) .homeOnly{display:none}
 body.landing{--land:#e6eff2;--ink:#172329;color:var(--ink);background:var(--land)}
@@ -221,6 +228,11 @@ body.landing{--land:#e6eff2;--ink:#172329;color:var(--ink);background:var(--land
 @media(max-width:375px){.landLinks{gap:10px}.landLinks a{font-size:13px}.systems a{padding:12px 16px}#backHome{padding:3px}#backHome svg{width:16px}}
 </style>
 <body>
+<script>
+let chosenPet=new URLSearchParams(location.search).get('pet');
+try{chosenPet=chosenPet||localStorage.getItem('putong.pet')}catch{}
+document.body.dataset.pet=chosenPet==='harp'?'harp':'spotted'
+</script>
 <script>if(!window.putongPanel&&!document.documentElement.classList.contains('desktop')&&(!location.hash||location.hash==='#home'))document.body.classList.add('landing')</script>
 <header>
 <a class="brand" href="https://github.com/TangfanOVO/putong" aria-label="扑通 · GitHub 仓库" title="在 GitHub 查看扑通" target="_blank" rel="noopener noreferrer"><img src="SEAL_LOGO" width="43" height="43" alt=""><span>扑通</span><small>海豹光标</small><svg class="out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
@@ -228,18 +240,10 @@ body.landing{--land:#e6eff2;--ink:#172329;color:var(--ink);background:var(--land
 <nav><a id="backHome" title="回首页" aria-label="回首页" href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v11h-6v-7H9v7H3Z"/></svg></a><button id="playTab">试玩</button><button id="sheetTab">动作表</button><button id="rigTab">骨架</button></nav>
 <div class="controls"><i class="controlLine"></i><button class="round" id="sound" aria-label="声音" title="声音"></button><button class="round" id="size" title="切换光标大小" aria-label="切换光标大小"></button>
 <div id="partners" role="group" aria-label="桌面伙伴">
-<a class="avatar" href="#sheet/idle" aria-label="查看斑海豹动作" title="斑海豹 · 查看动作"><i class="thumb"></i></a>
+<button disabled class="avatar" id="spotted" data-species="spotted" aria-label="斑海豹" title="斑海豹"><img alt="" src="SPOTTED_ICON"></button>
+<button disabled class="avatar" id="harp" data-species="harp" aria-label="竖琴海豹" title="竖琴海豹 · 雪团"><img alt="" src="HARP_ICON"></button>
 <button id="morePets" aria-expanded="false" aria-label="查看其他伙伴" aria-controls="laterPets"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
 <div id="laterPets" aria-label="待加入的伙伴">
-<span class="reserve" data-species="harp" aria-disabled="true" tabindex="0">
-<svg viewBox="0 0 48 48" aria-hidden="true">
-<path fill="#fffdf1" stroke="#b6b4a9" stroke-width="1.35" d="M4 29C3 16 12 7 24 7s21 9 20 22q-1 12-20 12T4 29Z"/>
-<path d="M11 32q-6 1-7 3m33-3q6 1 7 3" stroke="#b6b4a9" stroke-linecap="round"/>
-<g fill="#25242b"><circle cx="15" cy="26" r="3.3"/><circle cx="33" cy="26" r="3.3"/></g>
-<path d="M16 24h.2m18 0h.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
-<ellipse cx="21" cy="32" rx="4" ry="3.5" fill="#dedbd1"/><ellipse cx="27" cy="32" rx="4" ry="3.5" fill="#dedbd1"/>
-<path d="M21 29q3-1 6 0l-3 3Z" fill="#39383e"/>
-</svg><span>竖琴海豹</span></span>
 <span class="reserve" data-species="ringed" aria-disabled="true" tabindex="0">
 <svg viewBox="0 0 48 48" aria-hidden="true">
 <path fill="#798591" d="M4 29C4 16 13 7 24 7s20 9 20 22q0 12-20 12T4 29Z"/>

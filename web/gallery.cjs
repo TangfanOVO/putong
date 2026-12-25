@@ -11,6 +11,7 @@ const {pathToFileURL}=require('url');
  await p.goto(pathToFileURL(path.resolve(process.argv[2])).href+'#play');
  await p.waitForFunction('typeof ready!=="undefined"&&ready');
  if(process.argv[4]==='site'){
+   await p.evaluate(()=>atlas.decode());
    const images=await p.evaluate(()=>{
      if(!renderGPU)throw Error('Requires WebGL 2');
      run(false);

@@ -1,10 +1,10 @@
-# 扑通 · 斑海豹光标
+# 扑通 · 海豹光标
 
 [![扑通的 17 个小动作，点图在线逗豹](docs/preview.gif)](https://tangfanovo.github.io/putong/)
 
-一只追着鼠标跑的胖海豹。它用肚子一弹一弹地赶路，拖东西的时候用脑袋顶球。你停下来，它就趴下睡了。
+圆滚滚的斑海豹和白绒绒的竖琴海豹「雪团」，都能跟着鼠标走。它们用肚子一弹一弹地赶路，拖东西的时候用脑袋顶球。你停下来，雪团偶尔会吐一下舌尖，再趴下睡觉。
 
-**[在线逗豹](https://tangfanovo.github.io/putong/)**　·　[直接进试玩场](https://tangfanovo.github.io/putong/#play)　·　[逐帧看动作](https://tangfanovo.github.io/putong/#sheet/idle)
+**[直接试玩雪团](https://tangfanovo.github.io/putong/?pet=harp#play)**　·　**[在线逗豹](https://tangfanovo.github.io/putong/)**　·　[直接进试玩场](https://tangfanovo.github.io/putong/#play)　·　[逐帧看动作](https://tangfanovo.github.io/putong/#sheet/idle)
 
 [下载 Windows 单文件版](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-Windows-x64.exe)　·　[下载 Mac 版](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-macOS-arm64.zip)　·　[下载离线试玩页](https://github.com/TangfanOVO/putong/releases/latest/download/Putong-Playground.html)　·　[全部版本](https://github.com/TangfanOVO/putong/releases)
 
@@ -31,7 +31,9 @@ Windows 版本没有发行签名，Mac 版仅作本地签名，未做 Apple 公�
 
 Mac 触控板可以用双指点按当右键，双指滑动当滚轮。菜单里的「做个动作」还能让它思考、伸懒腰、坐起来或叫一声。
 
-现在能领养的是斑海豹。试玩页里给竖琴海豹、环斑海豹和海狮留了位置。
+**切换海豹**　在 Mac 菜单栏点海豹，或在 Windows 系统托盘右键点海豹，选择「品种 → 竖琴海豹 · 雪团」。桌面版会记住你的选择。网页上点右上角的头像就能切换。
+
+[![雪团的 17 个动作](docs/snow.gif)](https://tangfanovo.github.io/putong/?pet=harp#play)
 
 ## 更新扑通
 

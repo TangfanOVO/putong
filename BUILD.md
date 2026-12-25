@@ -14,9 +14,11 @@ python3 web/build.py
 
 `web/assets/rig.gz` 是播放器用的压缩几何和骨架动画数据，二进制字段见 `web/play.js` 的 unpackScene 函数。`motions.bin` 保存连续短跳和转身。动作索引、取景和骨架信息在 `scene.json`。重新构建不依赖 Blender。
 
+`web/pup.js` 在同一套骨架上生成雪团的网格、毛色和表情，`web/partners.js` 负责切换海豹。雪团的备用帧图使用 `harp-` 前缀。构建两种海豹不需要额外下载模型。
+
 在线版首屏内嵌 `entry.webp`、`coat.webp` 和 `compact.py` 从同一只海豹生成的轻量模型。WebGL 2 可用时，首个 HTML 就能播放全部 17 个动作。精细模型在后台载入，失败时继续使用轻量模型。省流量模式会跳过精细模型。试玩按钮单独使用 `controls.webp`。逐帧浏览和没有 WebGL 2 的设备仍会读取完整帧图。
 
-只有更换模型或动作预览时才需要更新下列素材。花纹生成需要 `cwebp`，其余两张图沿用下文动作 GIF 的 Chrome 环境。
+以下步骤仅用于重新生成斑海豹花纹、动作预览和分享图。花纹生成需要 `cwebp`，其余两张图沿用下文动作 GIF 的 Chrome 环境。
 
 ```sh
 python3 web/bake_coat.py

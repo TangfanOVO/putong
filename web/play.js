@@ -20,16 +20,9 @@ function press(e,v){e.setAttribute('aria-pressed',!!v)}
 function button(parent,text,fn,cl='chip'){
  const b=document.createElement('button');b.className=cl;b.textContent=text;b.onclick=fn;$(parent).appendChild(b);return b;
 }
-const atlas=new Image();
-function loadAtlas(){
- if(atlas.src)return;
- atlas.src=atlasURL;
- const css=document.createElement('style');
- css.textContent='.thumb{background-image:url("'+atlasURL+'")}';document.head.append(css)
-}
-if(!meta.revision)loadAtlas();
+// PARTNERS
 function thumb(el,j){el.style.backgroundPosition=(j%30*100/29)+'% '+(Math.floor(j/30)*100/28)+'%'}
-thumb(document.querySelector('.avatar .thumb'),clips.idle.off+2);
+
 const morePets=$('morePets');
 function showPartners(show){morePets.setAttribute('aria-expanded',String(show))}
 morePets.onclick=()=>showPartners(morePets.getAttribute('aria-expanded')!=='true');
@@ -38,7 +31,9 @@ $('partners').addEventListener('focusout',e=>{
 });
 let bound=meta.bound?new Float32Array(Uint8Array.from(atob(meta.bound),c=>c.charCodeAt(0)).buffer):null;
 const rig=new Float32Array(14*16),morph=new Float32Array(4);
-let poses,expression,renderGPU,gl,directions,upload;
+let poses,expression,renderGPU,gl,upload;
+// PUP
+
 // HOSTED_PLAYER
 async function unpackScene(stream,starter){
  const buf=await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -63,7 +58,7 @@ async function setup(){
  gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
  if(!gl){
    loadAtlas();
-   directions=new Image();directions.src=meta.directions?'data:image/webp;base64,'+meta.directions:'assets/directions.webp';
+   directions=new Image();directions.src=directionsFor(harp);
    await Promise.all([atlas.decode(),directions.decode()]);return
  }
  const prog=gl.createProgram();
@@ -99,7 +94,8 @@ async function setup(){
     float f=mod(fifth,2048.);
     ivec4 i=ivec4(joints);
     mat4 skin=(rig[i.x]*w.x+rig[i.y]*w.y+rig[i.z]*w.z+rig[i.w]*w.w+rig[int(fifth/2048.)]*f)/(dot(w,vec4(1.))+f);
-    vec3 p=pos/13000.+delta.xyz*(delta.w>0.?expr.x:expr.y)/20000.;
+    float mouth=col.w==6.?max(-expr.y,0.):max(expr.y,0.);
+    vec3 p=pos/13000.+delta.xyz*(delta.w>0.?expr.x:mouth)/20000.;
     p+=bulge*(expr.z/20000.);
     P=(skin*vec4(p,1.)).xyz;
     N=mat3(skin)*(normal+bulgeNormal*(expr.z/15000.));
@@ -119,7 +115,7 @@ async function setup(){
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);
  const U=Object.fromEntries(['rig[0]','right','up','viewDir','scale','offset','floorPass','expr'].map(k=>[k,gl.getUniformLocation(prog,k)]));
- const painted=gl.getUniformLocation(prog,'painted');
+ const painted=gl.getUniformLocation(prog,'painted'),whitecoat=gl.getUniformLocation(prog,'whitecoat');
  if(meta.coat){
    gl.activeTexture(gl.TEXTURE1);
    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
@@ -131,9 +127,13 @@ async function setup(){
  // Reuse the program, buffers, camera and animation time when refining.
  const buffers=scene.attrs.map(()=>gl.createBuffer()),elements=gl.createBuffer();
  let ic,bodyCount,lowCount,details,parts;
- upload=next=>{
+ let spotted,pup;
+ upload=source=>{spotted=source;pup=null;applyCoat()};
+ applyCoat=()=>{
+   const next=harp?(pup??=makePup(spotted)):spotted;
    gl.useProgram(prog);
-   gl.uniform1i(painted,meta.coat&&!next.lowCount?1:0);
+   gl.uniform1i(whitecoat,harp?1:0);
+   gl.uniform1i(painted,!harp&&meta.coat&&!next.lowCount?1:0);
    next.attrs.forEach(([data,d],i)=>{
      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
      const type=data instanceof Int16Array?gl.SHORT:data instanceof Uint16Array?gl.UNSIGNED_SHORT:data instanceof Int8Array?gl.BYTE:gl.UNSIGNED_BYTE;
@@ -203,7 +203,7 @@ async function setup(){
    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.disable(gl.SCISSOR_TEST);
  }
 }
-let mirrorMotion=false;
+let mirrorMotion=false,tipActive=false,tipCooldown=0;
 function sample(key,f){
  const obj=clips[key],s=obj.off+clip(f,0,obj.n),j=Math.floor(s),t=s-j;
  const a=j*224,b=a+(t>0?224:0);
@@ -266,7 +266,7 @@ function scale(){
  if(landing)return Math.min(W/5.22,H/(key==='ball'?4.52:3.58),185);
  if(isPlay()&&small)return Math.min(28,W/13,H/6.8);
  const [w,h]=avail();
- const span=isPlay()?(manual&&key==='walk'?6.45:w<620?5.03:6.72):5.58;
+ const span=isPlay()?(manual&&key==='walk'?(harp?6.96:6.45):w<620?5.03:6.72):5.58;
  return Math.min(w/span,h/(isPlay()?4.64:key==='ball'?4.71:3.43))*zoom
 }
 function home(){centerX=goalX=W*(landing?.53:.5);centerY=goalY=H*(landing?.428:.5);hop=null;quiet=0;phase=0}
@@ -303,7 +303,7 @@ function walkWithBall(){
 }
 // EFFECTS
 function drawAtlas(x,y,m,march){
- const large=['ball','roll','dizzy'].includes(key),width=m*(large?5.7:4.52);
+ const large=['ball','roll','dizzy'].includes(key),width=m*(large?5.7:harp?5.24:4.52);
  const ix=clips[key].off+Math.floor(frame);
  let img=atlas,col=ix%30,row=Math.floor(ix/30);
  if(isPlay()&&(isMove()||isPat(key)||(!manual&&key==='idle'))){
@@ -312,6 +312,10 @@ function drawAtlas(x,y,m,march){
    const angle=(Math.round(heading/22.5)+16)%16;
    let f=march?(phase%121>=91?0:Math.floor(phase%13)):isMove()?Math.round(13*frame/clips[key].n)%13:0;
    if(isPat(key))f=clips.walk.n+clips[key].off-clips.left.off-['left','right','both'].indexOf(key)+Math.floor(frame);
+   if(harp&&key==='idle'&&tipActive&&frame>=62&&frame<73){
+     const first=clips.walk.n+clips.left.n+clips.right.n+clips.both.n;
+     f=first+Math.round(frame-62)
+   }
    col=angle+16*(f%2);row=Math.floor(f/2);
    x+=m*rig[12]
  }
@@ -342,6 +346,7 @@ function draw(){
  const c=Math.cos(a),s=Math.sin(a),z=Math.cos(e),v=Math.sin(e);
  const r=[s,c,0],u=[-c*v,s*v,z],d=[c*z,-s*z,v];
  sample(key,frame);
+ if(harp&&key==='idle'&&isPlay()&&!manual&&!tipActive)morph[1]=0;
  const march=isPlay()&&manual&&key==='walk';
  if(march){
    const f=phase%242,i=Math.floor(f)*208,t=f%1;
@@ -362,7 +367,7 @@ function draw(){
  const [w,h,ox,oy]=avail();
  const direction=key==='ball'?(isPlay()?1.52:1.61):isPlay()?.98:.88;
  const overhead=key==='ball'?2.32:key==='roll'||key==='dizzy'?1.73:1.47;
- const side=Math.min(w/2,mag*(march?3.05:2.16));
+ const side=Math.min(w/2,mag*(march?(harp?3.4:3.05):(harp?2.46:2.16)));
  const low=Math.min(h*.64,mag*overhead),high=Math.max(low,h-mag*((key==='ball'?1.44:.98)+.53));
  let cx=ox+clip(w*centerX/W,side,w-side)-mag*s*root;
  let cy=oy+clip(h*centerY/H,low,high)+mag*(direction*z-c*v*root);
@@ -421,6 +426,7 @@ function run(b){
  prevTime=b?(prevTime||performance.now()-16):0;repaint()
 }
 function setClip(k,f=0,mirror=false){
+ tipActive=false;
  mirrorMotion=mirror;repeatRoll=0;
  key=k;frame=f;active();repaint()
 }
@@ -573,7 +579,7 @@ function localPoint(e){
 function target(e){
  if(desktop){goalX=e.clientX;goalY=e.clientY;quiet=0;return}
  const [x,y]=localPoint(e),m=scale();
- const gap=Math.min(W*.4,2.16*m);
+ const gap=Math.min(W*.4,(harp?2.46:2.16)*m);
  goalX=clip(x,gap,W-gap);
  goalY=clip(y,Math.min(H*.53,(ballFollow?2.3:1.47)*m),H-(ballFollow?1.97:1.51)*m);
  quiet=0
@@ -640,7 +646,14 @@ function walk(dt){
     quiet+=dt;
     if(quiet>5&&!reduced.matches){eventClip('down');queue=['sleep'];return}
     if(key!=='idle')setClip('idle');
-    frame=(frame+dt*30)%clips.idle.n
+    // The idle take loops every three seconds. Don't repeat the tiny
+    // tongue gesture after every pointer pause or midway through a loop.
+    const next=frame+dt*30;
+    if(frame<60&&next>=60){
+      tipActive=harp&&tipCooldown<=0&&quiet>1.5;
+      if(tipActive)tipCooldown=12
+    }
+    frame=next%clips.idle.n
  }
 }
 let releaseAt=null;
@@ -657,6 +670,7 @@ function release(){
  releaseAt=[30,57,90].find(f=>f>frame+.05)??90
 }
 function advance(dt){
+ tipCooldown=Math.max(0,tipCooldown-dt);
  if(isPlay()&&manual&&key==='walk'){
    const t=phase%121;
    if(t<91&&t%13<9.7&&t%13+30*dt>=9.7)sound('land');
@@ -908,7 +922,9 @@ async function init(){
  }
  if(/Win/.test(navigator.platform)){$('macGet').before($('winGet'));$('homeMac').before($('homeWin'))}
  try{
-   await Promise.all([setup(),meta.revision?null:atlas.decode()]);
+   if(!meta.revision&&!desktop)loadAtlas();
+   await setup();
+   markSpecies();
    $('status').hidden=true;ready=true;if(desktop){startDesktop();return}route();linkPreview();
    if(meta.revision){
      requestAnimationFrame(()=>$('poster')?.remove());

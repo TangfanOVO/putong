@@ -1,11 +1,11 @@
 // The action buttons need only twelve stills from the full 870-frame atlas.
 function loadControls(){
- const icons=document.querySelectorAll('.avatar .thumb,#moves .thumb');
- if(!icons.length||icons[0].style.backgroundImage)return;
+ const icons=document.querySelectorAll('#moves .thumb');
+ if(!icons.length)return;
  icons.forEach((icon,i)=>{
-   icon.style.backgroundImage='url(assets/controls.webp?v='+meta.revision+')';
-   icon.style.backgroundSize=icons.length*100+'% 100%';
-   icon.style.backgroundPosition=i*100/(icons.length-1)+'% 0'
+   icon.style.backgroundImage='url(assets/'+(harp?'harp-':'')+'controls.webp?v='+meta.revision+')';
+   icon.style.backgroundSize=(icons.length+1)*100+'% 100%';
+   icon.style.backgroundPosition= (i+1)*100/icons.length+'% 0'
  })
 }
 // The first rig uses the desktop vertex layout and one compact, temporal

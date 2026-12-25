@@ -6,7 +6,8 @@ using System.Windows.Forms;
 
 partial class Seal {
     NotifyIcon tray;
-    int size=1,volume=2;
+    int size=1,volume=2,pet=0;
+    static readonly string[] petNames={"斑海豹","竖琴海豹 · 雪团"};
     static readonly int[] sizes={15,21,28};
     static readonly double[] volumes={0,.2,.42,.72};
     string Prefs { get { return Path.Combine(data,"偏好.txt"); } }
@@ -14,20 +15,31 @@ partial class Seal {
         if(!File.Exists(Prefs))return;
         int s,v;
         var lines=File.ReadAllLines(Prefs);
-        if(lines.Length==2 && int.TryParse(lines[0],out s) && int.TryParse(lines[1],out v) &&
+        if(lines.Length>=2 && int.TryParse(lines[0],out s) && int.TryParse(lines[1],out v) &&
             s>=0 && s<sizes.Length && v>=0 && v<volumes.Length){size=s;volume=v;}
+        if(lines.Length>=3 && lines[2]=="1")pet=1;
     }
     void Save(){
-        File.WriteAllLines(Prefs,new[]{size.ToString(),volume.ToString()});
+        File.WriteAllLines(Prefs,new[]{size.ToString(),volume.ToString(),pet.ToString()});
     }
     void SetupTray(){
         var menu=new ContextMenuStrip();
         tray=new NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Process.GetCurrentProcess().MainModule.FileName),
-            ContextMenuStrip=menu,Text="扑通 · 斑海豹",Visible=true};
+            ContextMenuStrip=menu,Text="扑通 · "+petNames[pet],Visible=true};
         var toggle=new ToolStripMenuItem();
         toggle.Click+=delegate{paused=!paused;Refresh();};
         tray.DoubleClick+=delegate{paused=!paused;Refresh();};
-        menu.Items.Add("扑通 · 斑海豹").Enabled=false;
+        var heading=menu.Items.Add(tray.Text);
+        heading.Enabled=false;
+        var species=new ToolStripMenuItem("品种");
+        menu.Items.Add(species);
+        foreach(var name in petNames){
+            int i=species.DropDownItems.Count;
+            species.DropDownItems.Add(name,null,delegate{
+                pet=i;Save();heading.Text=tray.Text="扑通 · "+petNames[pet];
+                if(active)Input("pet",new Point(),pet);
+            });
+        }
         menu.Items.Add(toggle);
         var scaleMenu=new ToolStripMenuItem("大小");
         var soundMenu=new ToolStripMenuItem("音效");
@@ -51,13 +63,14 @@ partial class Seal {
             });
         }
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("打开试玩和动作表",null,delegate{Process.Start(new ProcessStartInfo(page){UseShellExecute=true});});
+        menu.Items.Add("打开试玩和动作表",null,delegate{Process.Start(new ProcessStartInfo(new Uri(page).AbsoluteUri+"?pet="+(pet==1?"harp":"spotted")+"#play"){UseShellExecute=true});});
         SetupUpdates(menu);
         menu.Items.Add("退出扑通",null,delegate{Close();});
         menu.Opening+=delegate{
             menuOpen=true;
             if(active)Input("up");
             toggle.Text=paused?"继续跟随":"暂停并隐藏";
+            for(int i=0;i<petNames.Length;i++)((ToolStripMenuItem)species.DropDownItems[i]).Checked=i==pet;
             actions.Enabled=ready && !preview;
             for(int i=0;i<sizes.Length;i++)((ToolStripMenuItem)scaleMenu.DropDownItems[i]).Checked=i==size;
             for(int i=0;i<volumes.Length;i++)((ToolStripMenuItem)soundMenu.DropDownItems[i]).Checked=i==volume;

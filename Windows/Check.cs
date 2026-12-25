@@ -53,6 +53,11 @@ partial class Seal {
                 throw new Exception("Window styles missing");
             await Expect("desktop && W>215 && H>208 && document.documentElement.classList.contains('desktop')");
             await Expect("getComputedStyle(document.body).backgroundColor==='rgba(0, 0, 0, 0)'");
+            if(gpu){
+                await Expect("(()=>{desktopInput('pet',0,0,1);draw();return harp && !gl.getError()})()");
+                await Expect("(()=>{desktopInput('pet',0,0,0);draw();return !harp && !gl.getError()})()");
+                Log("PASS harp and spotted meshes");
+            }
             var p=new Pixel(410,300);
             Input("start",new Pixel(120,450),21,0);
             Input("move",p);

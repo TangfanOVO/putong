@@ -34,6 +34,12 @@ def compact_rig(data,walk):
         tag=color[3]
         # Preserve muzzle, eyelids and the slender whiskers at finer spacing.
         cell=(.034 if p[0]>18500 and p[2]>5400 else .090,.025,0,.017,.071,.009)[tag]
+        # Keep the lash line round and the closed lip seam intact in the
+        # first frame. Spend the extra samples only on the central face.
+        if tag==1:
+            cell=.019
+        if tag==0 and p[0]>22400 and abs(p[1])<2840 and 8220<p[2]<11250:
+            cell=.016
         if tag==2:
             # The whisker tubes have six vertices per ring between the tips.
             # Retain their path with fewer rings and a triangular cross-section.

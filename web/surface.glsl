@@ -2,7 +2,7 @@
  precision highp float;
  in vec3 P,N,base;
  in vec3 restPos;
- uniform bool painted;
+ uniform bool painted,whitecoat;
  uniform sampler2D coat;
  flat in int tag;
  const bool clay=false;uniform bool floorPass;uniform mat4 rig[14];
@@ -26,7 +26,7 @@ float iceShadow(){
     vec2 forward=normalize(mid[0].xy);
     vec2 across=vec2(-forward.y,forward.x);
     vec2 delta=P.xy-mid[3].xy;
-    float broad=.42*spot(vec2(dot(forward,delta),dot(across,delta)),vec2(1.41,.72)+.45*h)/(1.+3.*h);
+    float broad=.42*spot(vec2(dot(forward,delta),dot(across,delta)),(whitecoat?vec2(1.47,.64):vec2(1.41,.72))+.45*h)/(1.+3.*h);
     // During a roll the spine stays over the ice but the belly points up.
     // Project from the trunk centre instead of flattening the rotating axes.
     float side=smoothstep(.015,.55,1.-mid[2].z);
@@ -35,15 +35,51 @@ float iceShadow(){
     float flank=.48*spot(d,vec2(1.33,.69))+.54*spot(d,vec2(.87,.39));
     float f=smoothstep(0.,.71,.56), b=smoothstep(0.,.89,.55);
     float front=footprint(mid*(1.-f)+rig[1]*f,vec3(.56,0.,0.),vec2(.52,.53),.64);
-    float hind=footprint(mid*(1.-b)+rig[2]*b,vec3(-.55,0.,0.),vec2(.57,.55),.63);
+    float hind=footprint(mid*(1.-b)+rig[2]*b,vec3(-.55,0.,0.),vec2(.57,.55),whitecoat?.43:.63);
     float sole=footprint(rig[0],vec3(0.),vec2(.46,.48),.37);
-    float paws=footprint(rig[9],vec3(.59,1.035,0.),vec2(.173,.15),.54)
-              +footprint(rig[11],vec3(.63,-1.065,0.),vec2(.18,.15),.54);
-    float tail=footprint(rig[10],vec3(-1.935,.17,0.),vec2(.26,.155),.39)
-              +footprint(rig[12],vec3(-1.935,-.17,0.),vec2(.26,.155),.39);
+    float paws=footprint(rig[9],whitecoat?vec3(.67,.94,0.):vec3(.59,1.035,0.),vec2(.173,.15),.54)
+              +footprint(rig[11],whitecoat?vec3(.70,-.96,0.):vec3(.63,-1.065,0.),vec2(.18,.15),.54);
+    float tail=footprint(rig[10],vec3(whitecoat?-2.04:-1.935,.17,0.),vec2(.26,.155),.39)
+              +footprint(rig[12],vec3(whitecoat?-2.04:-1.935,-.17,0.),vec2(.26,.155),.39);
     return mix(broad+front+hind+sole,flank,side)+paws+tail;
 }
 
+// The undercoat stays attached to the rest mesh as it rolls. Fade out
+// subpixel fibres at cursor scale to prevent sparkling.
+float hashFibre(vec3 p){
+ p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);
+ return fract((p.x+p.y)*p.z);
+}
+float fleece(vec3 p){
+ vec3 ii=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ vec3 d=vec3(1.,0.,0.);
+ return mix(
+   mix(mix(hashFibre(ii),hashFibre(ii+d.xyy),f.x),
+       mix(hashFibre(ii+d.yxy),hashFibre(ii+d.xxy),f.x),f.y),
+   mix(mix(hashFibre(ii+d.yyx),hashFibre(ii+d.xyx),f.x),
+       mix(hashFibre(ii+d.yxx),hashFibre(ii+d.xxx),f.x),f.y),f.z)-.5;
+}
+vec3 downCoat(vec3 color,vec3 q,float key,float rim,float graze){
+ float filterWidth=max(length(dFdx(q)),length(dFdy(q)));
+ float fine=1.-smoothstep(.005,.024,filterWidth);
+ float head=smoothstep(.77,1.67,q.x);
+ float fade=smoothstep(.4,.96,color.r);
+ vec3 p=q;
+ p.z-=.12*sin(q.x*2.5)+.04*sin(q.y*4.);
+ p.y+=.065*sin(q.x*2.5+4.*q.z);
+ p=mix(p,vec3(q.x,q.y*(1.9-q.z*.75),q.z+.36*q.x),head);
+ float fluff=fleece(p*vec3(11.,24.,19.))*.046;
+ if(fine>.001){
+    vec3 fiber=mix(p*vec3(25.,160.,155.),p*vec3(89.,205.,32.),head);
+    fluff+=fine*(.117*fleece(fiber)+.042*fleece(fiber*1.97));
+ }
+ float light=.844+.13*key+.077*rim+.05*graze;
+ vec3 shade=mix(vec3(.937,.966,1.025),vec3(1.012,1.005,.998),smoothstep(.73,.98,light));
+ vec3 body=color*(light*shade+fluff*fade);
+ body+=vec3(.024,.028,.029)*graze*fade;
+ body*=.81+.19*smoothstep(-.025,.44,P.z);
+ return min(body,vec3(1.));
+}
  void main(){
   if(floorPass){
    float shadow=iceShadow();
@@ -87,6 +123,31 @@ float iceShadow(){
   if(tag==4){
     float glint=pow(max(0.,dot(n,normalize(L+V))),110.);
     c=base*sqrt(lit)+vec3(.38*glint+.07*graze);
+   }
+   if(whitecoat && tag==0){
+     c=downCoat(col,restPos,key,rim,graze);
+     float muzzle=smoothstep(1.86,1.975,restPos.x)*spot(vec2(abs(restPos.y)-.077,restPos.z-.56),vec2(.16,.118));
+     float detail=1.-smoothstep(.005,.021,fwidth(restPos.z)+fwidth(restPos.y));
+     if(muzzle*detail>.005)c+=muzzle*detail*.20*smoothstep(.10,.26,col.r)*fleece(restPos*vec3(73.,249.,143.));
+   }
+   if(tag==6){
+     float glint=pow(max(0.,dot(n,normalize(V+L))),38.);
+     c=col*(.77+.19*key+.08*rim)+vec3(.03*graze+.04*glint);
+   }
+   if(whitecoat && tag==1){
+     // A broad, directional reflection and a smaller highlight on each
+     // curved cornea. The ice bounce stays at the lower edge of the iris.
+     vec2 iris=vec2((restPos.y-sign(restPos.y)*.3126)/.120,(restPos.z-.7455)/.119);
+     float wet=spot(vec2(iris.x,iris.y+.64),vec2(.67,.21));
+     float facing=max(dot(n,V),0.);
+     float box=1.-smoothstep(.115,.24,length(iris-vec2(-.24,.305)));
+     float pin=1.-smoothstep(.045,.114,length(iris-vec2(.025,.14)));
+     float rimLight=pow(max(dot(n,normalize(V+vec3(.81,.52,.4))),0.),130.);
+     float sky=pow(max(dot(n,normalize(V+vec3(.1,.04,.8))),0.),12.);
+     float ice=smoothstep(.08,.64,-n.z)*smoothstep(.17,.61,facing);
+     c=vec3(.054,.052,.076)+vec3(.047,.067,.104)*sky+vec3(.15,.18,.24)*ice
+      +vec3(.16,.22,.27)*wet+vec3(1.,.99,.93)*(box+.69*pin)*smoothstep(.08,.52,facing)
+      +.60*rimLight+.056*graze;
    }
    if(tag==0 && rig[13][3].z>0.)c*=.57+.43*smoothstep(.365,.52,length(P-rig[13][3].xyz));
    if(tag==2)c=base*.99;
