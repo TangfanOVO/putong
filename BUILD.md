@@ -18,6 +18,10 @@ python3 web/build.py
 
 在线版首屏内嵌 `entry.webp`、`coat.webp` 和 `compact.py` 从同一只海豹生成的轻量模型。WebGL 2 可用时，首个 HTML 就能播放全部 17 个动作。精细模型在后台载入，失败时继续使用轻量模型。省流量模式会跳过精细模型。试玩按钮单独使用 `controls.webp`。逐帧浏览和没有 WebGL 2 的设备仍会读取完整帧图。
 
+跟随时的扭头和侧身由 `web/steering.js` 驱动，`web/play.js` 在骨架蒙皮后沿前胸到头部平滑弯曲。需要 WebGL 2。预渲染模式保留原有 16 个方向。
+
+构建后，可在下方动作 GIF 使用的 Chrome 和 Playwright 环境里运行 `node web/check-steering.cjs`。测试模拟 WebView2 的输入，检查两种海豹、三种尺寸、不同帧率下的转向和急停。它不会接管鼠标，也不会安装桌面应用。
+
 以下步骤仅用于重新生成斑海豹花纹、动作预览和分享图。花纹生成需要 `cwebp`，其余两张图沿用下文动作 GIF 的 Chrome 环境。
 
 ```sh

@@ -24,7 +24,7 @@ meta=dict(crest=meta['crest'],thumbYaw=meta['thumbYaw'],directions=packed('direc
 assert len(meta['clips'])==17
 script=(here/'play.js').read_text(encoding='utf-8')
 script=script.replace('SHADER_TEXT',(here/'surface.glsl').read_text(encoding='utf-8'))
-for part in ['pup','partners','effects','sound','gestures','desktop-player','preview-link']:
+for part in ['pup','partners','effects','steering','sound','gestures','desktop-player','preview-link']:
     marker='// '+part.upper().replace('-','_')
     assert script.count(marker)==1
     script=script.replace(marker,(here/(part+'.js')).read_text(encoding='utf-8'))

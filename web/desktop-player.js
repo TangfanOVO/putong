@@ -17,7 +17,7 @@ function desktopInput(kind,x=0,y=0,a=0,b=0){
  const e={target:space,clientX:x,clientY:y,buttons:0};
  switch(kind){
  case 'start':
-   postedX=postedY=undefined;
+   resetSteering();postedX=postedY=undefined;
    petSize=a;previewSound(true);volume(b);petPress=null;trail.length=0;shakeUntil=0;
    centerX=goalX=x;centerY=goalY=y;lastInput=[x,y];holdUntil=0;
    follow();return;

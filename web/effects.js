@@ -6,7 +6,7 @@ function accents(r,u,cx,cy,m,march){
  if(bones&&!isPlay())return;
  const unit=Math.max(44,m),sky='#5eb8d2',ink='white';
  function project(i,p){
-   const w=point(i,p),z=w[2],d=morph[3],a=Math.min(.095,d);
+   const w=bentPoint(point(i,p),p),z=w[2],d=morph[3],a=Math.min(.095,d);
    if(a>0)w[2]-=Math.min(.92*z,d)-Math.max(0,a-Math.abs(.92*z-d))**2/(4*a);
    return [cx+m*dot(r,w),cy-m*dot(u,w)]
  }
