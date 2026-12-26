@@ -737,6 +737,8 @@ async function setup(){
  uniform vec3 right,up,viewDir;
  uniform vec2 scale,offset;
  uniform vec4 expr;
+ uniform vec3 bend;
+ uniform vec2 span;
  out vec3 P,N,base;
  out vec3 restPos;
  flat out int tag;
@@ -754,6 +756,25 @@ async function setup(){
     p+=bulge*(expr.z/20000.);
     P=(skin*vec4(p,1.)).xyz;
     N=mat3(skin)*(normal+bulgeNormal*(expr.z/15000.));
+    if(bend.z>0. && P.x>span.x && col.w!=4.){
+      // Integrate a smoothstep tangent along the posed chest-to-skull
+      // interval. Past the skull the whole face follows one rigid frame.
+      float d=P.x-span.x,t=min(d/span.y,1.);
+      float f=t*t*(3.-2.*t),df=6.*t*(1.-t)/span.y;
+      float run=span.y*t*t*t*(1.-.5*t)+max(d-span.y,0.);
+      vec2 tangent=vec2(1.,0.)+bend.xy*f;
+      float speed=length(tangent);
+      vec2 forward=tangent/speed,side=vec2(-forward.y,forward.x);
+      // The inward arc is shorter. Use its actual differential for
+      // lighting so that a highlight never creases across the neckline.
+      float stretch=speed-P.y*df*bend.y/(speed*speed);
+      // The wrist and planted underside stay on their authored tracks.
+      float k=1.-(1.-smoothstep(.08,.55,restPos.z))*(1.-smoothstep(.88,1.41,restPos.x));
+      float nx=(N.x-N.z*bend.z*df)/max(.1,stretch);
+      N.xy=mix(N.xy,forward*nx+side*N.y,k);
+      P.xy=mix(P.xy,vec2(P.x,0.)+bend.xy*run+side*P.y,k);
+      P.z+=k*bend.z*f;
+    }
     if(expr.w>.0000001 && col.w!=4.){
       float width=min(expr.w,.095);
       float h=max(0.,width-abs(P.z*.92-expr.w));
@@ -924,7 +945,7 @@ vec3 downCoat(vec3 color,vec3 q,float key,float rim,float graze){
 `);
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);
- const U=Object.fromEntries(['rig[0]','right','up','viewDir','scale','offset','floorPass','expr'].map(k=>[k,gl.getUniformLocation(prog,k)]));
+ const U=Object.fromEntries(['rig[0]','right','up','viewDir','scale','offset','floorPass','expr','bend','span'].map(k=>[k,gl.getUniformLocation(prog,k)]));
  const painted=gl.getUniformLocation(prog,'painted'),whitecoat=gl.getUniformLocation(prog,'whitecoat');
  if(meta.coat){
    gl.activeTexture(gl.TEXTURE1);
@@ -984,6 +1005,7 @@ vec3 downCoat(vec3 color,vec3 q,float key,float rim,float graze){
  renderGPU=(r,u,d,cx,cy,mag)=>{
    gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.uniformMatrix4fv(U['rig[0]'],false,rig);gl.uniform4fv(U.expr,morph);
+   gl.uniform3fv(U.bend,bend);gl.uniform2fv(U.span,span);
    gl.uniform3fv(U.right,r);gl.uniform3fv(U.up,u);gl.uniform3fv(U.viewDir,d);
    gl.uniform2f(U.offset,2*cx/W-1,1-2*cy/H);gl.uniform2f(U.scale,2*mag/W,2*mag/H);
    const cw=canvas.width,ch=canvas.height,px=cw/W;
@@ -1059,7 +1081,7 @@ function skeleton(r,u,cx,cy,mag){
 let W,H,ready=false,tab='play',key='ball',frame=0,rate=1,playing=!reduced.matches,landing=false;
 let yaw=62,pitch=13,zoom=1,bones=false,small=false,dirty=true,prevTime=0,raf=0;
 let centerX=0,centerY=0,goalX=0,goalY=0,manual=true,hop=null,quiet=0,queue=[],inputDrag=null;
-let fixed=false,turned=0,holdUntil=0,ballFollow=false,phase=0;
+let fixed=false,holdUntil=0,ballFollow=false,phase=0;
 const isPlay=()=>tab==='play',isMove=()=>key==='walk'||key==='run';
 function avail(){
  if(!isPlay()||$('file').hidden)return [W,H,0,0];
@@ -1079,7 +1101,7 @@ function scale(){
  const span=isPlay()?(manual&&key==='walk'?(harp?6.96:6.45):w<620?5.03:6.72):5.58;
  return Math.min(w/span,h/(isPlay()?4.64:key==='ball'?4.71:3.43))*zoom
 }
-function home(){centerX=goalX=W*(landing?.53:.5);centerY=goalY=H*(landing?.428:.5);hop=null;quiet=0;phase=0}
+function home(){resetSteering();centerX=goalX=W*(landing?.53:.5);centerY=goalY=H*(landing?.428:.5);hop=null;quiet=0;phase=0}
 function layout(){
  W=stage.clientWidth;H=stage.clientHeight;
  if(!W||!H)return;
@@ -1119,7 +1141,7 @@ function accents(r,u,cx,cy,m,march){
  if(bones&&!isPlay())return;
  const unit=Math.max(44,m),sky='#5eb8d2',ink='white';
  function project(i,p){
-   const w=point(i,p),z=w[2],d=morph[3],a=Math.min(.095,d);
+   const w=bentPoint(point(i,p),p),z=w[2],d=morph[3],a=Math.min(.095,d);
    if(a>0)w[2]-=Math.min(.92*z,d)-Math.max(0,a-Math.abs(.92*z-d))**2/(4*a);
    return [cx+m*dot(r,w),cy-m*dot(u,w)]
  }
@@ -1268,6 +1290,123 @@ function thinking(r,u,cx,cy,m){
  ctx.restore();return dy
 }
 
+// The cursor can explore a small patch while the belly stays planted.
+// Angles are in degrees in the same frame as yaw. Keep the unbounded
+// pointer separate from the point the belly can actually reach at an edge.
+const steering={};
+function resetSteering(){
+ Object.assign(steering,{x:null,y:null,bearing:null,pivot:false,forward:1,rate:0,look:0,lift:0,lean:0,busy:false})
+}
+resetSteering();
+function aimPointer(x,y){
+ const s=steering;
+ s.x=x;s.y=y;
+ if(desktop&&!s.busy&&key==='idle'){
+   // Don't charge the first turn for the time since the last slow idle frame.
+   prevTime=Math.max(prevTime,performance.now()-16);
+   repaint()
+ }
+}
+function releaseGaze(){
+ const s=steering;
+ s.x=s.y=s.bearing=null;
+ s.pivot=false;s.rate=0
+}
+function easeGaze(dt,look,lift,lean){
+ const s=steering;
+ const old=s.look;
+ s.look+=(look-s.look)*(1-Math.exp(-dt*22));
+ s.lift+=(lift-s.lift)*(1-Math.exp(-dt*(lift>s.lift?27:15)));
+ s.lean+=(lean-s.lean)*(1-Math.exp(-dt*18));
+ s.busy=s.pivot||Math.abs(s.rate)>1||Math.abs(old-look)>.12||Math.abs(s.lift-lift)>.008||Math.abs(s.lean-lean)>.008
+}
+function steer(dt,m,d,fine){
+ const s=steering,reach=clip(.64*m,10,86);
+ const chase=d>(ballFollow?fine:reach);
+ const moving=chase||!!hop;
+ // While travelling follow the course, not the last noisy couple of
+ // pixels at touchdown. At rest the whole screen remains a gaze target.
+ const x=(moving?goalX:(s.x??centerX))-centerX;
+ const y=(moving?goalY:(s.y??centerY))-centerY;
+ const range=Math.hypot(x,y);
+ if(range>fine)s.bearing=Math.atan2(x,y)/rad;
+ const attention=moving?1:ease01((range-fine)/(.36*reach))*(1-ease01((quiet-2.6)/1.35));
+ // Integrate at short intervals so a sleeping desktop panel and a fast
+ // display agree on the order of head lead, chest lift and belly pivot.
+ for(let left=dt;left>0;left-=1/120){
+   const h=Math.min(left,1/120);
+   let error=s.bearing===null?0:wrap(s.bearing-yaw);
+   // At the antipode, a one-pixel wobble must not flip the nose.
+   const direction=Math.abs(s.rate)>50?s.rate:s.look;
+   if(Math.abs(error)>165&&error*direction<0&&Math.abs(direction)>.5)error+=360*Math.sign(direction);
+   if(moving||attention<.15)s.pivot=false;
+   else if(attention>.85&&Math.abs(error)>32)s.pivot=true;
+   else if(Math.abs(error)<6)s.pivot=false;
+   const aim=moving?error:s.pivot?error-4*Math.sign(error):0;
+   const limit=moving?1080:520;
+   const wanted=clip(aim*(moving?24:12),-limit,limit);
+   s.rate+=(wanted-s.rate)*(1-Math.exp(-h*(moving?32:18)));
+   const step=aim*s.rate>0?Math.sign(aim)*Math.min(Math.abs(aim),Math.abs(s.rate*h)):0;
+   yaw=wrap(yaw+step);
+   if(!aim||Math.abs(step)>=Math.abs(aim))s.rate=0;
+   // Ease the face back towards the spine as the body catches up.
+   const leftToTurn=error-step,sign=Math.sign(leftToTurn);
+   const lead=sign*clip(Math.abs(leftToTurn)-Math.max(0,sign*s.rate)*.025,0,28)*attention;
+   const weight=hop||ballFollow?0:ease01(Math.abs(s.rate)/265);
+   s.forward=ease01((90-Math.abs(leftToTurn))/55);
+   easeGaze(h,ballFollow?0:lead,weight,Math.sign(s.rate)*weight)
+ }
+ // On a reversal, gather under the body before launching. Never let a
+ // landing pull the seal backwards while the nose still faces away.
+ return chase&&s.forward>0
+}
+
+// Rotate the tail after sampling the underlying pose.
+function turnBone(id,angle,x,y){
+ const j=id*16,c=Math.cos(angle),s=Math.sin(angle);
+ for(let i=j;i<j+16;i+=4){
+   const a=rig[i]-x*rig[i+3],b=rig[i+1]-y*rig[i+3];
+   rig[i]=c*a-s*b+x*rig[i+3];rig[i+1]=s*a+c*b+y*rig[i+3]
+ }
+}
+// A smooth spine over the animated chest, nape and skull. Bending after
+// linear skinning keeps the inside cheek from pinching between short bones.
+// The GPU and the flipper splash use the same integrated tangent.
+const bend=new Float32Array(3),span=new Float32Array(2);
+function poseGaze(){
+ bend.fill(0);
+ if(!isPlay()||manual||!renderGPU||!(key==='idle'||isMove()||isPat(key)))return;
+ const {look,lift,lean}=steering;
+ if(Math.abs(look)<.01&&lift<.001&&Math.abs(lean)<.001)return;
+ const a=look*rad;
+ const chest=point(4,meta.bones[4][2]),skull=point(6,meta.bones[6][2]);
+ span[0]=chest[0]-.16;
+ span[1]=skull[0]+(harp?.14:.08)-span[0];
+ bend[0]=Math.cos(a)-1;bend[1]=Math.sin(a);
+ bend[2]=.038*Math.abs(a)+.133*lift;
+ if(lift>.001){
+   // Plant the belly, lift the leading flipper, let the tail follow.
+   rig[3*16+10]*=1-.036*lift;
+   rig[3*16+5]*=1+.017*lift;
+   rig[7*16+14]+=.038*lift;
+   rig[9*16+14]+=.034*lift+.027*lean;
+   rig[11*16+14]+=.034*lift-.027*lean;
+   for(const i of [8,10,12]){
+     turnBone(i,-.091*lean,-1.05,0);
+     rig[i*16+14]+=(i===8?.04:.075)*lift
+   }
+ }
+}
+function bentPoint(p,rest=p){
+ const [x,y,z]=p,[dx,dy,dz]=bend;
+ if(!dz||x<=span[0])return p;
+ const l=span[1],d=x-span[0],t=Math.min(d/l,1);
+ const f=ease01(t),run=l*t*t*t*(1-.5*t)+Math.max(d-l,0);
+ const c=1+dx*f,s=dy*f,w=Math.hypot(c,s);
+ const k=1-(1-ease01((rest[2]-.08)/.47))*(1-ease01((rest[0]-.88)/.53));
+ return [x+k*(dx*run-s*y/w),y+k*(dy*run+(c/w-1)*y),z+k*dz*f]
+}
+
 function drawAtlas(x,y,m,march){
  const large=['ball','roll','dizzy'].includes(key),width=m*(large?5.7:harp?5.24:4.52);
  const ix=clips[key].off+Math.floor(frame);
@@ -1319,6 +1458,7 @@ function draw(){
    for(let k=0;k<208;k++)rig[k]=bound[i+k]*(1-t)+bound[i+k+208]*t
  }
  if(ballFollow&&hop)walkWithBall();
+ poseGaze();
  if(patStart&&isPlay()&&!manual&&isPat(key)&&frame<4){
    const mix=1-ease01(frame/4);
    for(let j=0;j<208;j++)rig[j]+=mix*(patStart.start[j]-rig[j]);
@@ -1635,6 +1775,7 @@ function eventClip(k,finish=true,mirror=false){
    yaw=displayedHeading;
    goalX=centerX;goalY=centerY
  }
+ releaseGaze();
  holdPoint=lastInput;headingAtStart=yaw;
  manual=false;fixed=false;queue=[];hop=null;quiet=0;ballFollow=false;
  setClip(k,0,mirror);run(true);holdUntil=performance.now()+(finish?clips[k].n/30*1000:220)
@@ -1643,9 +1784,10 @@ function localPoint(e){
  const box=space.getBoundingClientRect();return [e.clientX-box.left,e.clientY-box.top]
 }
 function target(e){
- if(desktop){goalX=e.clientX;goalY=e.clientY;quiet=0;return}
+ if(desktop){aimPointer(e.clientX,e.clientY);goalX=e.clientX;goalY=e.clientY;quiet=0;return}
  const [x,y]=localPoint(e),m=scale();
  const gap=Math.min(W*.4,(harp?2.46:2.16)*m);
+ aimPointer(x,y);
  goalX=clip(x,gap,W-gap);
  goalY=clip(y,Math.min(H*.53,(ballFollow?2.3:1.47)*m),H-(ballFollow?1.97:1.51)*m);
  quiet=0
@@ -1655,26 +1797,15 @@ function target(e){
 // gap during the first impulse. Integration is independent of display Hz.
 function walk(dt){
  const m=scale(),dx=goalX-centerX,dy=goalY-centerY,d=Math.hypot(dx,dy);
- const fine=Math.max(1.5,Math.min(4,m*.045)),far=d>Math.max(11,m*.31);
- if(d>fine){
-    const dest=Math.atan2(dx,dy)/rad;
-    let delta=wrap(dest-yaw);
-    if(Math.abs(delta)>164&&turned)delta=Math.sign(turned)*Math.abs(delta);
-    // Ignore tiny reversals at rest. Turn through genuine 3D poses on retarget.
-    if(d>Math.max(fine,Math.min(11,m*.09))&&Math.abs(delta)>1.3){
-       const maxTurn=dt*(far?1660:1060);
-       const change=clip(delta*(1-Math.exp(-dt*42)),-maxTurn,maxTurn);
-       yaw=wrap(yaw+change);turned=change
-    }
-    if(!hop){
-       hop={t:far?.10:0,fast:far};
-       if(!ballFollow)setClip(far?'run':'walk')
-    }
+ const fine=clip(m*.045,1.5,4),fastDistance=ballFollow?Math.max(11,m*.31):m*1.18;
+ const far=d>fastDistance;
+ const launch=steer(dt,m,d,fine);
+ if(launch&&!hop){
+    hop={t:far?.10:0,fast:far};
+    if(!ballFollow)setClip(far?'run':'walk')
  }
  if(hop){
     const h=hop,start=h.t;
-    const tracking=h.x!==undefined&&Math.hypot(goalX-h.x,goalY-h.y)>.5;
-    h.x=goalX;h.y=goalY;
     if(far)h.fast=true;
     const time=start+dt/(h.fast?.212:.29);
     h.t=Math.min(1,time);
@@ -1692,12 +1823,15 @@ function walk(dt){
        const s=poseStep(track,start)/.235,t=poseStep(track,h.t)/.235;
        gain=s>.999?1:clip((t-s)/(1-s),0,1);
     }
+    // A retarget in midair can point behind us. Finish this bounce
+    // in place until the new course is in front of the chest.
+    gain*=steering.forward;
     centerX+=dx*gain;centerY+=dy*gain;
     if(!ballFollow)frame=h.t*clips[key].n;
     if(h.t>=1){
-      if(tracking||d*(1-gain)>fine){
-        const fast=d*(1-gain)>Math.max(11,m*.31);
-        hop={t:time-1,fast,x:goalX,y:goalY};
+      if(launch&&d*(1-gain)>fine){
+        const fast=d*(1-gain)>fastDistance;
+        hop={t:time-1,fast};
         const next=fast?'run':'walk';
         if(!ballFollow){
           if(key!==next)setClip(next);
@@ -1726,13 +1860,12 @@ let releaseAt=null;
 function toss(e){
  if(!ballFollow){
     eventClip('ball',false);ballFollow=true;releaseAt=null;
-    if(!desktop&&Math.abs(wrap(yaw))<25)yaw=yaw<0?-40:40
  }
  target(e)
 }
 function release(){
  if(!ballFollow)return;
- goalX=centerX;goalY=centerY;
+ goalX=centerX;goalY=centerY;releaseGaze();
  releaseAt=[30,57,90].find(f=>f>frame+.05)??90
 }
 function advance(dt){
@@ -1743,11 +1876,12 @@ function advance(dt){
    phase=(phase+30*dt)%242
  }
  if(isPlay()&&!manual&&!ballFollow&&(isMove()||key==='idle')){
-   if(reduced.matches){centerX=goalX;centerY=goalY}
+   if(reduced.matches){centerX=goalX;centerY=goalY;resetSteering()}
    else walk(dt);
    return
  }
  if(isPlay()&&ballFollow)walk(dt);
+ else if(isPlay()&&!manual)easeGaze(dt,0,0,0);
  const before=frame;frame+=dt*30*(isPlay()?(!manual&&key==='roll'?1.5:1):rate);
  if(isPlay()){
    if(!manual&&key==='dizzy'){
@@ -1774,7 +1908,7 @@ function advance(dt){
 }
 let slowGPU=false,slowFrames=0;
 function tick(ms){
- if(desktop&&playing&&!dirty&&prevTime&&ms-prevTime<(key==='sleep'?80:key==='idle'?45:28)){
+ if(desktop&&playing&&!dirty&&prevTime&&ms-prevTime<(steering.busy?13:key==='sleep'?80:key==='idle'?45:28)){
    raf=requestAnimationFrame(tick);return
  }
  raf=0;
@@ -2044,7 +2178,7 @@ function desktopInput(kind,x=0,y=0,a=0,b=0){
  const e={target:space,clientX:x,clientY:y,buttons:0};
  switch(kind){
  case 'start':
-   postedX=postedY=undefined;
+   resetSteering();postedX=postedY=undefined;
    petSize=a;previewSound(true);volume(b);petPress=null;trail.length=0;shakeUntil=0;
    centerX=goalX=x;centerY=goalY=y;lastInput=[x,y];holdUntil=0;
    follow();return;
