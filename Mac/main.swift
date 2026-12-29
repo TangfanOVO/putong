@@ -16,6 +16,8 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
     var available:PutongRelease?, updateBusy:String?
     var monitors: [Any] = []
     var motion: Timer?
+    private var leftDown=false
+    private var lastHold:TimeInterval=0
     var last = CGPoint.zero
     var initialized = false, paused = false, menuOpen = false
     private var previewing=false,linkStarted=false
@@ -134,6 +136,16 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
         let timer=Timer(timeInterval:1.0/60,repeats:true){ [weak self] _ in
             guard let app=self,!app.menuOpen else {return}
             let p=NSEvent.mouseLocation
+            if app.leftDown {
+                let now=ProcessInfo.processInfo.systemUptime
+                if NSEvent.pressedMouseButtons & 1 == 0 {
+                    app.leftDown=false
+                    app.input("cancel")
+                } else if now-app.lastHold>=0.18 {
+                    app.lastHold=now
+                    app.input("held")
+                }
+            }
             if p != app.last {app.last=p;app.input("move",p)}
         }
         timer.tolerance=0.003
@@ -144,10 +156,11 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
             let p=NSEvent.mouseLocation
             switch e.type {
             case .leftMouseDown:
+                app.leftDown=true
                 if NSEvent.pressedMouseButtons & 3 == 3 {app.input("both",p)}
                 else if e.modifierFlags.contains(.control){app.input("right",p)}
                 else {app.input(e.clickCount==2 ? "double":"left",p)}
-            case .leftMouseUp: app.input("up",p)
+            case .leftMouseUp: app.leftDown=false;app.input("up",p)
             case .rightMouseDown: app.input(NSEvent.pressedMouseButtons & 3 == 3 ? "both":"right",p)
             case .otherMouseDown: if e.buttonNumber==2 { app.input("both",p) }
             case .scrollWheel:
@@ -159,6 +172,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
         }){monitors.append(monitor)}
     }
     func stopInput(){
+        leftDown=false
         motion?.invalidate();motion=nil
         for m in monitors {NSEvent.removeMonitor(m)}
         monitors.removeAll()
@@ -210,7 +224,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
         }
         let actions=NSMenu()
         item("做个动作",nil).submenu=actions
-        for (i,name) in ["拍左鳍 · 左键","拍右鳍 · 右键","双鳍连拍 · 中键、左右键同按或双击","顶球 · 拖动","思考","打滚 · 滚轮","转晕","伸懒腰","叫一声","坐起","睡觉","睡醒","蹭蹭转圈"].enumerated() {
+        for (i,name) in ["拍左鳍 · 左键","拍右鳍 · 右键","双鳍连拍 · 中键、左右键同按或双击","顶球 · 拖动","思考","打滚 · 滚轮","转晕","伸懒腰","叫一声","坐起","睡觉","睡醒","蹭蹭转圈","挺胸拍肚皮","侧躺拍肚皮"].enumerated() {
             item(name,#selector(action(_:)),actions).tag=i
         }
         menu.addItem(.separator())
@@ -252,7 +266,7 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavi
     @objc func quit(){NSApp.terminate(nil)}
 }
 extension App:NSMenuDelegate {
-    func menuWillOpen(_ menu:NSMenu){menuOpen=true}
+    func menuWillOpen(_ menu:NSMenu){menuOpen=true;leftDown=false;input("cancel")}
     func menuDidClose(_ menu:NSMenu){menuOpen=false}
 }
 extension App {
@@ -315,6 +329,32 @@ extension App {
                follow();yaw=angle;draw();desktopInput(k,520,-315);advance(.22);draw();
                assert(key===k&&Math.abs(wrap(yaw-angle))<.001,'pat '+[angle,k,yaw])
              }
+          }
+          if(gl&&!reduced.matches){
+            desktopInput('start',520,-315,21,0);yaw=0;
+            desktopInput('move',520,-284);
+            for(let n=0;n<24;n++)advance(1/60);
+            draw();assert(yaw===0&&!hop&&Math.abs(steering.look)<.1&&steering.lift>.98,'look up');
+            assert(rig[4*16+2]>.08&&rig[5*16+2]>rig[4*16+2]&&rig[6*16+2]>rig[5*16+2]&&rig[6*16+2]>.5,'neck pitch');
+            desktopInput('move',520,-346);
+            for(let n=0;n<24;n++)advance(1/60);
+            draw();assert(yaw===0&&!hop&&steering.lift<-.5&&rig[6*16+2]<-.2,'look down');
+            desktopInput('move',551,-315);
+            for(let n=0;n<24;n++)advance(1/60);
+            draw();assert(yaw===0&&!hop&&steering.look>46&&centerX===520&&centerY===315,'look right in place');
+            desktopInput('start',520,-315,21,0);yaw=0;
+            desktopInput('move',520+watchRadius(21)*1.24,-315);
+            for(let n=0;n<50;n++)advance(1/60);
+            draw();assert(yaw>13&&yaw<15&&steering.look>46&&!hop,'partial side turn');
+            for(let a of [13,14]){
+              desktopInput('action',0,0,a);
+              for(let n=0;n<48;n++)advance(1/60);
+              draw();assert(rest&&rest.side===(a===14)&&rest.t===24,'belly pat '+a);
+              if(a===14)assert(rig[3*16+10]>.82&&rig[6*16+10]>.9,'small side lean');
+              desktopInput('move',540,-315);
+              for(let n=0;n<11;n++)advance(1/60);
+              assert(!rest,'interrupt rest')
+            }
           }
           desktopInput('stop');
           assert(!playing&&!audible,'suspend');

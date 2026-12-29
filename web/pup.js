@@ -133,9 +133,9 @@ function pupTint(x,y,z,tag,p){
  }
  return [r,h,b]
 }
-function pupNormal(x,y,z,nx,ny,nz,tag,p){
+function sculptNormal(shape,x,y,z,nx,ny,nz,tag,p){
  // Inverse transpose of the local sculpt Jacobian.
- const h=.0004,A=pupShape(x+h,y,z,tag),B=pupShape(x,y+h,z,tag),C=pupShape(x,y,z+h,tag);
+ const h=.0004,A=shape(x+h,y,z,tag),B=shape(x,y+h,z,tag),C=shape(x,y,z+h,tag);
  const a=A[0]-p[0],b=B[0]-p[0],c=C[0]-p[0],
        d=A[1]-p[1],e=B[1]-p[1],f=C[1]-p[1],
        g=A[2]-p[2],j=B[2]-p[2],k=C[2]-p[2];
@@ -181,7 +181,7 @@ function makePup(source){
  for(let i=0,v=0,t=0;i<count;i++,v+=3,t+=4){
    const tag=col[t+3];if(tag===4)continue;
    const x=pos[v]/13000,y=pos[v+1]/13000,z=pos[v+2]/13000;
-   const p=pupShape(x,y,z,tag),n=pupNormal(x,y,z,norm[v],norm[v+1],norm[v+2],tag,p);
+   const p=pupShape(x,y,z,tag),n=sculptNormal(pupShape,x,y,z,norm[v],norm[v+1],norm[v+2],tag,p);
    const rgb=tag===5?null:pupTint(x,y,z,tag,p);
    const target=delta[t]||delta[t+1]||delta[t+2]?pupShape(x+delta[t]/20000,y+delta[t+1]/20000,z+delta[t+2]/20000,tag):null;
    for(let j=0;j<3;j++){

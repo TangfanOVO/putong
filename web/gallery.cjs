@@ -15,7 +15,7 @@ const {pathToFileURL}=require('url');
    const images=await p.evaluate(()=>{
      if(!renderGPU)throw Error('Requires WebGL 2');
      run(false);
-     const buttons=[clips.idle.off+2,...actions.map(([id,,,f])=>clips[id].off+f)];
+     const buttons=[clips.idle.off+2,...actions.filter(([id])=>id!=='idle').map(([id,,,f])=>clips[id].off+f)];
      const strip=document.createElement('canvas');
      strip.width=144*buttons.length;strip.height=112;
      const dest=strip.getContext('2d');

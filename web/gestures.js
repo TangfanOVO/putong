@@ -7,7 +7,12 @@ function shaken(e){
  const t=performance.now();
  if(t<shakeUntil||dizzyNow())return false;
  while(trail.length&&t-trail[0].t>810)trail.shift();
- const x=e.clientX,y=e.clientY,last=trail.at(-1);
+ const [x,y]=desktop?[e.clientX,e.clientY]:localPoint(e);
+ // A small circle around a resting head belongs to gaze, even at high DPI.
+ if(key==='idle'&&!manual&&Math.hypot(x-centerX,y-centerY)<=watchRadius(scale())){
+   trail.length=0;return false
+ }
+ const last=trail.at(-1);
  if(last&&Math.hypot(x-last.x,y-last.y)<15)return false;
  trail.push({x,y,t});
  let turn=0,orbit=0,distance=0,heading;

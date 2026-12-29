@@ -18,9 +18,11 @@ partial class Seal {
         if(lines.Length>=2 && int.TryParse(lines[0],out s) && int.TryParse(lines[1],out v) &&
             s>=0 && s<sizes.Length && v>=0 && v<volumes.Length){size=s;volume=v;}
         if(lines.Length>=3 && lines[2]=="1")pet=1;
+        if(lines.Length>=4 && lines[3]=="Always")gameMode=GameMode.Always;
+        if(lines.Length>=4 && lines[3]=="Off")gameMode=GameMode.Off;
     }
     void Save(){
-        File.WriteAllLines(Prefs,new[]{size.ToString(),volume.ToString(),pet.ToString()});
+        File.WriteAllLines(Prefs,new[]{size.ToString(),volume.ToString(),pet.ToString(),gameMode.ToString()});
     }
     void SetupTray(){
         var menu=new ContextMenuStrip();
@@ -41,6 +43,15 @@ partial class Seal {
             });
         }
         menu.Items.Add(toggle);
+        var gameMenu=new ToolStripMenuItem("游戏兼容");
+        menu.Items.Add(gameMenu);
+        foreach(var title in new[]{"自动 · 全屏或锁定指针时","始终开启 · 窗口游戏","关闭 · 保留拖动顶球"}){
+            int i=gameMenu.DropDownItems.Count;
+            gameMenu.DropDownItems.Add(title,null,delegate{
+                gameMode=(GameMode)i;Save();
+                if(active)CheckContext(false);
+            });
+        }
         var scaleMenu=new ToolStripMenuItem("大小");
         var soundMenu=new ToolStripMenuItem("音效");
         var actions=new ToolStripMenuItem("做个动作");
@@ -55,7 +66,7 @@ partial class Seal {
             int i=soundMenu.DropDownItems.Count;
             soundMenu.DropDownItems.Add(title,null,delegate{volume=i;Save();if(active)Input("volume",new Point(),volumes[i]);});
         }
-        foreach(var title in new[]{"拍左鳍 · 左键","拍右鳍 · 右键","双鳍连拍 · 中键、左右键同按或双击","顶球 · 拖动","思考","打滚 · 滚轮","转晕","伸懒腰","叫一声","坐起","睡觉","睡醒","蹭蹭转圈"}){
+        foreach(var title in new[]{"拍左鳍 · 左键","拍右鳍 · 右键","双鳍连拍 · 中键、左右键同按或双击","顶球 · 拖动","思考","打滚 · 滚轮","转晕","伸懒腰","叫一声","坐起","睡觉","睡醒","蹭蹭转圈","挺胸拍肚皮","侧躺拍肚皮"}){
             int i=actions.DropDownItems.Count;
             actions.DropDownItems.Add(title,null,delegate{
                 if(!ready || preview)return;
@@ -68,13 +79,14 @@ partial class Seal {
         menu.Items.Add("退出扑通",null,delegate{Close();});
         menu.Opening+=delegate{
             menuOpen=true;
-            if(active)Input("up");
+            ResetButtons();
+            for(int i=0;i<gameMenu.DropDownItems.Count;i++)((ToolStripMenuItem)gameMenu.DropDownItems[i]).Checked=i==(int)gameMode;
             toggle.Text=paused?"继续跟随":"暂停并隐藏";
             for(int i=0;i<petNames.Length;i++)((ToolStripMenuItem)species.DropDownItems[i]).Checked=i==pet;
             actions.Enabled=ready && !preview;
             for(int i=0;i<sizes.Length;i++)((ToolStripMenuItem)scaleMenu.DropDownItems[i]).Checked=i==size;
             for(int i=0;i<volumes.Length;i++)((ToolStripMenuItem)soundMenu.DropDownItems[i]).Checked=i==volume;
         };
-        menu.Closed+=delegate{held=0;lastClick=0;menuOpen=false;};
+        menu.Closed+=delegate{ignored=MouseState();menuOpen=false;};
     }
 }

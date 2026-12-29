@@ -33,6 +33,7 @@ let bound=meta.bound?new Float32Array(Uint8Array.from(atob(meta.bound),c=>c.char
 const rig=new Float32Array(14*16),morph=new Float32Array(4);
 let poses,expression,renderGPU,gl,upload;
 // PUP
+// MUZZLE
 
 // HOSTED_PLAYER
 async function unpackScene(stream,starter){
@@ -82,8 +83,7 @@ async function setup(){
  uniform vec3 right,up,viewDir;
  uniform vec2 scale,offset;
  uniform vec4 expr;
- uniform vec3 bend;
- uniform vec2 span;
+ uniform vec4 bend,ridge;
  out vec3 P,N,base;
  out vec3 restPos;
  flat out int tag;
@@ -101,24 +101,67 @@ async function setup(){
     p+=bulge*(expr.z/20000.);
     P=(skin*vec4(p,1.)).xyz;
     N=mat3(skin)*(normal+bulgeNormal*(expr.z/15000.));
-    if(bend.z>0. && P.x>span.x && col.w!=4.){
-      // Integrate a smoothstep tangent along the posed chest-to-skull
-      // interval. Past the skull the whole face follows one rigid frame.
-      float d=P.x-span.x,t=min(d/span.y,1.);
-      float f=t*t*(3.-2.*t),df=6.*t*(1.-t)/span.y;
-      float run=span.y*t*t*t*(1.-.5*t)+max(d-span.y,0.);
-      vec2 tangent=vec2(1.,0.)+bend.xy*f;
-      float speed=length(tangent);
-      vec2 forward=tangent/speed,side=vec2(-forward.y,forward.x);
-      // The inward arc is shorter. Use its actual differential for
-      // lighting so that a highlight never creases across the neckline.
-      float stretch=speed-P.y*df*bend.y/(speed*speed);
-      // The wrist and planted underside stay on their authored tracks.
-      float k=1.-(1.-smoothstep(.08,.55,restPos.z))*(1.-smoothstep(.88,1.41,restPos.x));
-      float nx=(N.x-N.z*bend.z*df)/max(.1,stretch);
-      N.xy=mix(N.xy,forward*nx+side*N.y,k);
-      P.xy=mix(P.xy,vec2(P.x,0.)+bend.xy*run+side*P.y,k);
-      P.z+=k*bend.z*f;
+    if(bend.w>0. && restPos.x>0. && P.x>ridge.x && P.z>.76 && col.w==0.){
+      // Round the shortening nape from the posed back to the crown.
+      float t=(P.x-ridge.x)/ridge.z,y=P.y-bend.z;
+      float end=max(t-.80,0.);
+      float top=ridge.y+ridge.w*t+.121*t-.045*t*t-3.1*end*end-y*y*(.69+.68*y*y);
+      vec2 grad=vec2((ridge.w+.121-.09*t-6.2*end)/ridge.z,-y*(1.38+2.72*y*y));
+      float gap=top-P.z,blend=clamp(.5+gap/.26,0.,1.);
+      float rise=max(gap,0.)+.13*min(blend,1.-blend)*min(blend,1.-blend);
+      float v=clamp((P.z-.76)/.57,0.,1.);
+      float b=clamp((P.x-ridge.x)/.50,0.,1.);
+      float arch=.9*bend.w*b*b*(3.-2.*b);
+      float k=arch*v*v*(3.-2.*v);
+      N.z/=1.-k*blend+rise*arch*6.*v*(1.-v)/.57;
+      N.xy-=N.z*k*blend*grad;
+      N.x-=N.z*rise*.9*bend.w*v*v*(3.-2.*v)*6.*b*(1.-b)/.50;
+      P.z+=rise*k;
+    }
+    if(bend.y!=0. && restPos.x>0. && P.x>ridge.x && col.w!=4.){
+      vec2 arm=P.xy-bend.xz;
+      float y=sqrt(arm.y*arm.y+.025);
+      float theta=atan(y,arm.x);
+      float t=clamp((2.87-theta)/2.15,0.,1.);
+      // Keep the transition equally wide from shoulder to jaw. Narrowing
+      // it under a lowered cheek can fold the inside of a turn over itself.
+      float v=clamp((P.z-.07+.32*(P.x-.68))/.65,0.,1.);
+      if(col.w==2.)v=1.; // The ends of the whiskers follow the muzzle.
+      float q=min(t,1.-t);
+      float edge=q<.2?2.5*q*q:q-.1;
+      float w=t<.5?edge/.8:1.-edge/.8,k=v*v*(3.-2.*v);
+      float f=clamp((P.x-ridge.x)/.93,0.,1.);
+      float front=f*f*(3.-2.*f);
+      float angle=bend.y*w*k*front;
+      float c=cos(angle),s=sin(angle);
+      mat2 turn=mat2(c,s,-s,c);
+      // Inverse transpose of the local twist, including both falloffs.
+      vec2 dt=vec2(y,-arm.x*arm.y/y)/((dot(arm,arm)+.025)*2.15);
+      vec3 g=bend.y*front*vec3(min(1.,q*5.)/.8*k*dt,6.*v*(1.-v)*w/.65);
+      g.x+=g.z*.32;
+      g.x+=bend.y*w*k*6.*f*(1.-f)/.93;
+      vec2 tangent=vec2(-arm.y,arm.x);
+      N-=g*dot(N.xy,tangent)/(1.+dot(g.xy,tangent));
+      N.xy=turn*N.xy;
+      P.xy=bend.xz+turn*arm;
+      // Let the mass of the upper chest follow the gaze. This shear
+      // preserves cross-section area and fades on either side of the shoulder.
+      float u=clamp((P.x-ridge.x-.10)/1.28,0.,1.);
+      float high=clamp((P.z-1.08)/.43,0.,1.);
+      float pad=4.*u*(1.-u),push=.15*bend.y;
+      float taper=1.-high*high*(3.-2.*high);
+      float chest=clamp((P.z-.10)/.70,0.,1.);
+      float padZ=chest*chest*(3.-2.*chest);
+      float mask=padZ*taper;
+      float slope=6.*(chest*(1.-chest)*taper/.70-high*(1.-high)*padZ/.43);
+      float r=clamp((P.x-ridge.x-.26)/.63,0.,1.),b=4.*r*(1.-r);
+      float fullness=.044*bend.y*bend.y;
+      float lift=fullness*b*b*(P.y-bend.z)+push*pad*pad*pad;
+      float dx=fullness*8.*b*(1.-2.*r)*(P.y-bend.z)/.63+push*12.*pad*pad*(1.-2.*u)/1.28;
+      P.y+=lift*mask;
+      N.y/=1.+fullness*b*b*mask;
+      N.x-=N.y*dx*mask;
+      N.z-=N.y*lift*slope;
     }
     if(expr.w>.0000001 && col.w!=4.){
       float width=min(expr.w,.095);
@@ -135,7 +178,7 @@ async function setup(){
  shader(gl.FRAGMENT_SHADER,`SHADER_TEXT`);
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);
- const U=Object.fromEntries(['rig[0]','right','up','viewDir','scale','offset','floorPass','expr','bend','span'].map(k=>[k,gl.getUniformLocation(prog,k)]));
+ const U=Object.fromEntries(['rig[0]','right','up','viewDir','scale','offset','floorPass','expr','bend','ridge','patTip','patHeel'].map(k=>[k,gl.getUniformLocation(prog,k)]));
  const painted=gl.getUniformLocation(prog,'painted'),whitecoat=gl.getUniformLocation(prog,'whitecoat');
  if(meta.coat){
    gl.activeTexture(gl.TEXTURE1);
@@ -148,10 +191,10 @@ async function setup(){
  // Reuse the program, buffers, camera and animation time when refining.
  const buffers=scene.attrs.map(()=>gl.createBuffer()),elements=gl.createBuffer();
  let ic,bodyCount,lowCount,details,parts;
- let spotted,pup;
- upload=source=>{spotted=source;pup=null;applyCoat()};
+ let original,spotted,pup;
+ upload=source=>{original=source;spotted=pup=null;applyCoat()};
  applyCoat=()=>{
-   const next=harp?(pup??=makePup(spotted)):spotted;
+   const next=harp?(pup??=makePup(original)):(spotted??=makeSpotted(original));
    gl.useProgram(prog);
    gl.uniform1i(whitecoat,harp?1:0);
    gl.uniform1i(painted,!harp&&meta.coat&&!next.lowCount?1:0);
@@ -195,7 +238,13 @@ async function setup(){
  renderGPU=(r,u,d,cx,cy,mag)=>{
    gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.uniformMatrix4fv(U['rig[0]'],false,rig);gl.uniform4fv(U.expr,morph);
-   gl.uniform3fv(U.bend,bend);gl.uniform2fv(U.span,span);
+   if(rest){
+     const sign=rest.sign,id=sign>0?9:11;
+     const opacity=ease01(Math.min(rest.t,restLength-rest.t)/15)*(1-rest.exit);
+     gl.uniform4f(U.patTip,...point(id,patLandmark([.64,sign*1.11,.068])),opacity);
+     gl.uniform3fv(U.patHeel,point(id,patLandmark([.72,sign*.83,.185])))
+   }else gl.uniform4f(U.patTip,0,0,0,0);
+   gl.uniform4fv(U.bend,bend);gl.uniform4fv(U.ridge,ridge);
    gl.uniform3fv(U.right,r);gl.uniform3fv(U.up,u);gl.uniform3fv(U.viewDir,d);
    gl.uniform2f(U.offset,2*cx/W-1,1-2*cy/H);gl.uniform2f(U.scale,2*mag/W,2*mag/H);
    const cw=canvas.width,ch=canvas.height,px=cw/W;
@@ -325,6 +374,7 @@ function walkWithBall(){
 }
 // EFFECTS
 // STEERING
+// REST
 function drawAtlas(x,y,m,march){
  const large=['ball','roll','dizzy'].includes(key),width=m*(large?5.7:harp?5.24:4.52);
  const ix=clips[key].off+Math.floor(frame);
@@ -353,6 +403,7 @@ let displayedHeading=0,marchAnchor=null,patStart=null;
 // Rebase the visible pose into the new local space before lifting a wrist.
 // This includes a hop or an interrupted turn whose rotation lives in the rig.
 function savePatPose(){
+ if(rest)return {rest:{...rest}};
  if(!renderGPU||rig[10]<.12)return null;
  const a=Math.atan2(rig[1],rig[0]),c=Math.cos(a),s=Math.sin(a);
  const start=rig.slice(0,208);
@@ -376,11 +427,22 @@ function draw(){
    for(let k=0;k<208;k++)rig[k]=bound[i+k]*(1-t)+bound[i+k+208]*t
  }
  if(ballFollow&&hop)walkWithBall();
+ if(rest)restPose(rest);
  poseGaze();
  if(patStart&&isPlay()&&!manual&&isPat(key)&&frame<4){
-   const mix=1-ease01(frame/4);
-   for(let j=0;j<208;j++)rig[j]+=mix*(patStart.start[j]-rig[j]);
-   for(let j=0;j<4;j++)morph[j]+=mix*(patStart.face[j]-morph[j])
+   if(patStart.rest){
+     // Unroll first so interpolating into a click cannot flatten the belly.
+     const {exit}=patStart.rest;
+     const end=rig.slice(0,208),face=morph.slice();
+     restPose({...patStart.rest,exit:exit+(1-exit)*Math.min(1,frame/3)});
+     const mix=ease01((frame-2)/2);
+     for(let j=0;j<208;j++)rig[j]+=mix*(end[j]-rig[j]);
+     for(let j=0;j<4;j++)morph[j]+=mix*(face[j]-morph[j])
+   }else{
+     const mix=1-ease01(frame/4);
+     for(let j=0;j<208;j++)rig[j]+=mix*(patStart.start[j]-rig[j]);
+     for(let j=0;j<4;j++)morph[j]+=mix*(patStart.face[j]-morph[j])
+   }
  }
  // A swivel or the seven-hop demo can carry its own heading inside the
  // pelvis transform. Use the visible heading when a click interrupts it.
@@ -434,12 +496,12 @@ const actions=[
  ['ball','拖选','按住拖动，或选中一段文字',10],['load','等待','打开右上角的文件',24],
  ['roll','滚轮','滚动滚轮或双指滑动，翻个身再滚回来',16],
  ['call','声音','点一下，听海豹叫一声',11],
- ['turn','轻晃','轻轻来回晃动',14],['dizzy','猛晃','快速摇动鼠标，或顺时针、逆时针画圈',57],['sleep','休息','停下来，会自己睡着',15]
+ ['turn','轻晃','轻轻来回晃动',14],['dizzy','猛晃','快速摇动鼠标，或顺时针、逆时针画圈',57],['idle','待机','轮换挺胸和微微侧身拍肚皮',2],['sleep','睡觉','停下来，会自己睡着',15]
 ];
 const defaults={idle:19,left:14,right:-14,both:0,call:12,walk:75,run:83,sleep:28,down:28,wake:28,roll:51,dizzy:19,load:17,ball:57};
 const moves={},pills={},strips={},arrows=[];
 function active(){
- Object.entries(moves).forEach(([id,b])=>press(b,id===key||(key==='run'&&id==='walk')||(['down','wake'].includes(key)&&id==='sleep')));
+ Object.entries(moves).forEach(([id,b])=>press(b,(id==='idle'?!!rest:id===key)||(key==='run'&&id==='walk')||(['down','wake'].includes(key)&&id==='sleep')));
  for(let id of keys)press(pills[id],id===key);
  $('toy').hidden=key==='ball'||!isPlay();
  $('bar').max=clips[key].n-1;
@@ -450,6 +512,7 @@ function run(b){
  prevTime=b?(prevTime||performance.now()-16):0;repaint()
 }
 function setClip(k,f=0,mirror=false){
+ rest=null;
  tipActive=false;
  mirrorMotion=mirror;repeatRoll=0;
  key=k;frame=f;active();repaint()
@@ -464,7 +527,7 @@ function demo(k,once=false){
  run(true)
 }
 for(const [id,label,tip,f] of actions){
- let b=moves[id]=button('moves',label,()=>{demo(id);hint(tip)},'');
+ let b=moves[id]=button('moves',label,()=>{if(id==='idle')restDemo();else demo(id);hint(tip)},'');
  b.title=tip;
  let i=document.createElement('i');i.className='thumb';thumb(i,clips[id].off+f);b.prepend(i)
 }
@@ -602,6 +665,7 @@ function localPoint(e){
  const box=space.getBoundingClientRect();return [e.clientX-box.left,e.clientY-box.top]
 }
 function target(e){
+ if(rest)rest.returning=true;
  if(desktop){aimPointer(e.clientX,e.clientY);goalX=e.clientX;goalY=e.clientY;quiet=0;return}
  const [x,y]=localPoint(e),m=scale();
  const gap=Math.min(W*.4,(harp?2.46:2.16)*m);
@@ -614,8 +678,9 @@ function target(e){
 // Keep the rig's planting rhythm but let a long throw close the on-screen
 // gap during the first impulse. Integration is independent of display Hz.
 function walk(dt){
+ if(updateRest(dt)){quiet+=dt;return}
  const m=scale(),dx=goalX-centerX,dy=goalY-centerY,d=Math.hypot(dx,dy);
- const fine=clip(m*.045,1.5,4),fastDistance=ballFollow?Math.max(11,m*.31):m*1.18;
+ const fine=clip(m*.045,1.5,4),fastDistance=ballFollow?Math.max(11,m*.31):Math.max(39,m*2.28);
  const far=d>fastDistance;
  const launch=steer(dt,m,d,fine);
  if(launch&&!hop){
@@ -662,6 +727,9 @@ function walk(dt){
     }
  }else if(!ballFollow){
     quiet+=dt;
+    if(quiet>=restDelay&&quiet-dt<restDelay&&renderGPU&&!reduced.matches){
+      startRest(nextSide);nextSide=!nextSide
+    }
     if(quiet>5&&!reduced.matches){eventClip('down');queue=['sleep'];return}
     if(key!=='idle')setClip('idle');
     // The idle take loops every three seconds. Don't repeat the tiny
@@ -687,6 +755,7 @@ function release(){
  releaseAt=[30,57,90].find(f=>f>frame+.05)??90
 }
 function advance(dt){
+ if(desktop)checkDesktopHold();
  tipCooldown=Math.max(0,tipCooldown-dt);
  if(isPlay()&&manual&&key==='walk'){
    const t=phase%121;
@@ -700,7 +769,9 @@ function advance(dt){
  }
  if(isPlay()&&ballFollow)walk(dt);
  else if(isPlay()&&!manual)easeGaze(dt,0,0,0);
- const before=frame;frame+=dt*30*(isPlay()?(!manual&&key==='roll'?1.5:1):rate);
+ const before=frame;
+ const speed=desktop&&gameInput&&isPat(key)?1.65:!manual&&key==='roll'?1.5:1;
+ frame+=dt*30*(isPlay()?speed:rate);
  if(isPlay()){
    if(!manual&&key==='dizzy'){
      const blend=ease01((frame-2)/51);
@@ -708,6 +779,7 @@ function advance(dt){
      yaw=wrap(headingAtStart+wrap(end-headingAtStart)*blend)
    }
    cueFrames(key,before,frame);
+   if(desktop&&gameInput)finishGamePat();
    if(frame>=clips[key].n&&(fixed||ballFollow))cueFrames(key,0,frame-clips[key].n);
    if(ballFollow&&releaseAt!==null&&frame>=releaseAt){
       releaseAt=null;follow();return
@@ -726,7 +798,7 @@ function advance(dt){
 }
 let slowGPU=false,slowFrames=0;
 function tick(ms){
- if(desktop&&playing&&!dirty&&prevTime&&ms-prevTime<(steering.busy?13:key==='sleep'?80:key==='idle'?45:28)){
+ if(desktop&&playing&&!dirty&&prevTime&&ms-prevTime<(steering.busy?13:rest?28:key==='sleep'?80:key==='idle'?45:28)){
    raf=requestAnimationFrame(tick);return
  }
  raf=0;
@@ -794,6 +866,7 @@ space.onpointerdown=e=>{
 };
 space.onpointermove=e=>{
  if(e.target.closest('#doc'))return;
+ if(inputDrag&&e.pointerType==='mouse'&&!(e.buttons&1))cancelDrag();
  if(bothPressed(e))return;
  if(chord){if(e.buttons)return;chord=false}
  if(touches.has(e.pointerId)){
@@ -831,6 +904,15 @@ function lift(e){
  else if(!drag.held&&e.type!=='pointercancel')eventClip('left')
 }
 space.onpointerup=space.onpointercancel=lift;
+function cancelDrag(){
+ if(desktop)return;
+ clearTimeout(inputDrag?.long);
+ inputDrag=moveFile=null;selecting=chord=false;touches.clear();
+ if(ballFollow){releaseAt=null;holdUntil=0;releaseGaze();follow()}
+}
+space.onlostpointercapture=e=>{if(inputDrag?.id===e.pointerId)cancelDrag()};
+window.addEventListener('blur',cancelDrag);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelDrag()});
 space.oncontextmenu=e=>e.preventDefault();space.onauxclick=e=>e.preventDefault();
 space.ondblclick=e=>{if(!e.target.closest('button'))eventClip('both')};
 space.onwheel=e=>{
@@ -865,6 +947,7 @@ $('file').querySelector('.line').onpointerdown=e=>{
  }
 };
 document.addEventListener('pointermove',e=>{
+ if((selecting||moveFile)&&e.pointerType==='mouse'&&!(e.buttons&1))cancelDrag();
  if(moveFile){
    $('file').style.left=clip(e.clientX-moveFile[0],0,W-$('file').offsetWidth)+'px';
    $('file').style.top=clip(localPoint(e)[1]-moveFile[1],0,H-44)+'px';

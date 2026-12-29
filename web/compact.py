@@ -40,7 +40,13 @@ def compact_rig(data,walk):
             cell=.019
         if tag==0 and p[0]>22400 and abs(p[1])<2840 and 8220<p[2]<11250:
             cell=.016
-        if tag==2:
+        if tag==3 and p[0]>22800 and p[2]<10600:
+            cell=.005
+        if tag==5:
+            # Closed mouth rows almost coincide. Preserve their order so
+            # opening the jaw can reveal the tongue on the first frame.
+            voxel=(i,)
+        elif tag==2:
             # The whisker tubes have six vertices per ring between the tips.
             # Retain their path with fewer rings and a triangular cross-section.
             if start<0:start=i
@@ -73,8 +79,8 @@ def compact_rig(data,walk):
         # Use the original units so every buffer goes through one skinning shader.
         n=tuple(max(-127,min(127,x)) for x in mean(2,8 if tag!=2 else 256))
         color=tuple(min(255,c) for c in mean(3,8)[:3])+(tag,)
-        expr=mean(4,16)
-        vertices.append((mean(1,4 if tag==2 else 16),n,color,expr[:3]+(int(any(r[4][3] for r in rows)),),
+        expr=mean(4,1 if tag==5 else 16)
+        vertices.append((mean(1,1 if tag==5 else 4 if tag==2 else 16),n,color,expr[:3]+(int(any(r[4][3] for r in rows)),),
                          tuple((ids+[0]*4)[:4]),tuple((weights+[0]*4)[:4]),(0,),mean(8,64),mean(9,512)))
     def faces(begin,end):
         seen=set()

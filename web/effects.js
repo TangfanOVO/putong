@@ -34,6 +34,26 @@ function accents(r,u,cx,cy,m,march){
  }
  ctx.save();ctx.lineJoin=ctx.lineCap='round';
  if(key==='sleep'||key==='down'||key==='wake')snore(r,u,cx,cy,m);
+ if(rest&&!rest.returning){
+   const {t,sign,side}=rest;
+   for(const beat of beats){
+     const phase=(t-beat)/7;
+     if(phase<0||phase>=1)continue;
+     const [x,y]=project(sign>0?9:11,patLandmark([.64,sign*1.115,.066]));
+     const dir=sign*(r[1]>=0?1:-1);
+     ctx.save();ctx.translate(x,y);
+     ctx.globalAlpha=1-ease01(phase);
+     for(let j=-1;j<=1;j++){
+       const a=(side?1.12:-1.14)+j*.79;
+       const dx=-dir*Math.cos(a),dy=Math.sin(a);
+       const b=unit*(.069+.25*phase),l=b+unit*(.115-.043*Math.abs(j));
+       ctx.beginPath();ctx.moveTo(dx*b,dy*b);ctx.lineTo(dx*l,dy*l);
+       ctx.lineWidth=.063*unit;ctx.strokeStyle='rgba(79,102,134,.42)';ctx.stroke();
+       ctx.lineWidth=.038*unit;ctx.strokeStyle=ink;ctx.stroke()
+     }
+     ctx.restore()
+   }
+ }
  if(isPat(key)){
    const again=key==='both'&&frame>14,t=frame-(again?21:11);
    for(const sign of [1,-1]){

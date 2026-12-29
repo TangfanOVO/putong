@@ -6,7 +6,8 @@
  uniform sampler2D coat;
  flat in int tag;
  const bool clay=false;uniform bool floorPass;uniform mat4 rig[14];
- uniform vec3 viewDir;
+ uniform vec3 viewDir,patHeel;
+ uniform vec4 patTip,expr;
  out vec4 paint;
  float spot(vec2 d,vec2 size){vec2 u=d/size;return exp(-dot(u,u));}
  // Evaluate the projected position of each contact in its own moving bone frame.
@@ -15,21 +16,23 @@ float footprint(mat4 bone, vec3 rest, vec2 width, float opacity){
     vec2 axis=normalize(bone[0].xy);
     vec2 delta=P.xy-center.xy;
     vec2 local=vec2(dot(delta,axis),dot(delta,vec2(-axis.y,axis.x)));
-    float height=max(0.,center.z);
+    float height=max(0.,center.z-(patTip.w>0.?expr.w:0.));
     return opacity*spot(local,width+vec2(.76,.59)*height)/(1.+11.*height);
 }
 float iceShadow(){
     // Under the airborne belly the shadow spreads and softens. Match the
     // blended longitudinal weights of the skin at each contact sample.
     mat4 mid=rig[0];
-    float h=max(mid[3].z,0.);
+    // The floor compresses the inclined belly. Its contacts stay on the
+    // ice even though the rotated bone origin rises during a side pat.
+    float h=patTip.w>0.?0.:max(mid[3].z,0.);
     vec2 forward=normalize(mid[0].xy);
     vec2 across=vec2(-forward.y,forward.x);
     vec2 delta=P.xy-mid[3].xy;
     float broad=.42*spot(vec2(dot(forward,delta),dot(across,delta)),(whitecoat?vec2(1.47,.64):vec2(1.41,.72))+.45*h)/(1.+3.*h);
     // During a roll the spine stays over the ice but the belly points up.
     // Project from the trunk centre instead of flattening the rotating axes.
-    float side=smoothstep(.015,.55,1.-mid[2].z);
+    float side=smoothstep(.015,patTip.w>0.?.12:.55,1.-mid[2].z);
     vec2 torso=P.xy-(mid*vec4(0.,0.,.77,1.)).xy;
     vec2 d=vec2(dot(forward,torso),dot(across,torso));
     float flank=.48*spot(d,vec2(1.33,.69))+.54*spot(d,vec2(.87,.39));
@@ -124,11 +127,32 @@ vec3 downCoat(vec3 color,vec3 q,float key,float rim,float graze){
     float glint=pow(max(0.,dot(n,normalize(L+V))),110.);
     c=base*sqrt(lit)+vec3(.38*glint+.07*graze);
    }
+   if(!whitecoat && tag==0 && !clay){
+     // The short guard hairs and the shadow round the snout follow the skin.
+     float fine=1.-smoothstep(.006,.026,fwidth(restPos.y)+fwidth(restPos.z));
+     if(restPos.x>1.65 && restPos.z<.96){
+       vec2 pad=vec2((abs(restPos.y)-.116)/.145,(restPos.z-.761)/.107);
+       float r=length(pad),front=smoothstep(1.65,1.825,restPos.x);
+       float edge=1.-smoothstep(.0,.47,abs(r-1.09));
+       c*=1.-.145*edge*front*smoothstep(.04,.18,abs(restPos.y));
+       float detail=fine*front*(1.-smoothstep(1.,1.76,r))*smoothstep(.13,.42,col.r);
+       if(detail>.001)c+=detail*.10*fleece(restPos*vec3(73.,204.,155.));
+     }
+   }
    if(whitecoat && tag==0){
      c=downCoat(col,restPos,key,rim,graze);
      float muzzle=smoothstep(1.86,1.975,restPos.x)*spot(vec2(abs(restPos.y)-.077,restPos.z-.56),vec2(.16,.118));
      float detail=1.-smoothstep(.005,.021,fwidth(restPos.z)+fwidth(restPos.y));
      if(muzzle*detail>.005)c+=muzzle*detail*.20*smoothstep(.10,.26,col.r)*fleece(restPos*vec3(73.,249.,143.));
+   }
+   if(tag==0 && patTip.w>0.){
+     // Contact shade on the belly, fading with distance from the moving palm.
+     vec3 arm=patHeel-patTip.xyz;
+     vec3 nearest=patTip.xyz+arm*clamp(dot(P-patTip.xyz,arm)/max(.001,dot(arm,arm)),0.,1.);
+     nearest.z-=expr.w;
+     float d=length(P-nearest);
+     float palm=smoothstep(.71,.88,abs(restPos.y))*(1.-smoothstep(.15,.36,restPos.z));
+     c*=1.-.32*patTip.w*(1.-palm)*(1.-smoothstep(.06,.36,d));
    }
    if(tag==6){
      float glint=pow(max(0.,dot(n,normalize(V+L))),38.);
