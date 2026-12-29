@@ -106,6 +106,25 @@ vec3 downCoat(vec3 color,vec3 q,float key,float rim,float graze){
     float weight=(1.-smoothstep(1.55,1.88,restPos.x))*smoothstep(-1.91,-1.62,restPos.x);
     col=mix(col,spots+.35*(spots-col),.85*weight);
   }
+  // One bind-space mask keeps the silver fur and its soft edge together
+  // beside the nose, including on the compact mesh and during a call.
+  float muzzleFur=0.;
+  if(!whitecoat && !clay && tag==0 && restPos.x>1.65 && restPos.z<.96){
+    float y=abs(restPos.y),z=restPos.z;
+    float front=smoothstep(1.65,1.822,restPos.x);
+    float nose=smoothstep(.93,1.24,length(vec2(y/.075,(z-.827)/.052)));
+    float pad=length(vec2((y-.099)/.103,(z-.819)/.078));
+    float bridge=length(vec2(y/.086,(z-.807)/.056));
+    float r=min(pad,bridge);
+    float wash=front*nose*(1.-smoothstep(.196,.275,y))*
+               smoothstep(.637,.705,z)*(1.-smoothstep(.854,.927,z));
+    // Ease the old follicle shadow back into the pale lower lip.
+    col=mix(col,vec3(.825,.811,.784),.64*wash);
+    muzzleFur=front*nose*(1.-smoothstep(.71,1.31,r));
+    float groove=spot(vec2(y,z-.757),vec2(.021,.062));
+    vec3 silver=vec3(.422,.417,.412)+.092*smoothstep(.26,1.19,r);
+    col=mix(col,silver,.84*muzzleFur)-.10*groove*wash;
+  }
   if(tag==0&&clay)col=vec3(.784,.764,.72);
   float occlusion=.61+.39*smoothstep(-.05,.48,P.z);
   occlusion=mix(occlusion,1.,below);
@@ -128,16 +147,10 @@ vec3 downCoat(vec3 color,vec3 q,float key,float rim,float graze){
     c=base*sqrt(lit)+vec3(.38*glint+.07*graze);
    }
    if(!whitecoat && tag==0 && !clay){
-     // The short guard hairs and the shadow round the snout follow the skin.
+     // Resolve short guard hairs only at close range.
      float fine=1.-smoothstep(.006,.026,fwidth(restPos.y)+fwidth(restPos.z));
-     if(restPos.x>1.65 && restPos.z<.96){
-       vec2 pad=vec2((abs(restPos.y)-.116)/.145,(restPos.z-.761)/.107);
-       float r=length(pad),front=smoothstep(1.65,1.825,restPos.x);
-       float edge=1.-smoothstep(.0,.47,abs(r-1.09));
-       c*=1.-.145*edge*front*smoothstep(.04,.18,abs(restPos.y));
-       float detail=fine*front*(1.-smoothstep(1.,1.76,r))*smoothstep(.13,.42,col.r);
-       if(detail>.001)c+=detail*.10*fleece(restPos*vec3(73.,204.,155.));
-     }
+     float detail=fine*muzzleFur;
+     if(detail>.001)c+=detail*.105*fleece(restPos*vec3(73.,204.,155.));
    }
    if(whitecoat && tag==0){
      c=downCoat(col,restPos,key,rim,graze);

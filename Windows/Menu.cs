@@ -24,6 +24,29 @@ partial class Seal {
     void Save(){
         File.WriteAllLines(Prefs,new[]{size.ToString(),volume.ToString(),pet.ToString(),gameMode.ToString()});
     }
+    static string PreviewUrl(bool harp){
+        return "https://tangfanovo.github.io/putong/?pet="+(harp?"harp":"spotted")+"#play";
+    }
+    static bool TryPreview(bool harp,Action<string> open){
+        try{
+            open(Bundle.PreviewFile(harp));
+            return true;
+        }catch(Exception){
+            // A blocked file association or read-only cache need not
+            // prevent the default HTTPS browser from opening the same pet.
+            try{open(PreviewUrl(harp));return true;}
+            catch(Exception){return false;}
+        }
+    }
+    void OpenPreview(){
+        bool harp=pet==1;
+        if(!TryPreview(harp,path=>{
+            using(Process.Start(new ProcessStartInfo(path){UseShellExecute=true})){}
+        })){
+            MessageBox.Show("无法打开默认浏览器。请在浏览器里打开这个地址：\n\n"+PreviewUrl(harp),
+                "扑通",MessageBoxButtons.OK,MessageBoxIcon.Information);
+        }
+    }
     void SetupTray(){
         var menu=new ContextMenuStrip();
         tray=new NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Process.GetCurrentProcess().MainModule.FileName),
@@ -74,7 +97,7 @@ partial class Seal {
             });
         }
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("打开试玩和动作表",null,delegate{Process.Start(new ProcessStartInfo(new Uri(page).AbsoluteUri+"?pet="+(pet==1?"harp":"spotted")+"#play"){UseShellExecute=true});});
+        menu.Items.Add("打开试玩和动作表",null,delegate{OpenPreview();});
         SetupUpdates(menu);
         menu.Items.Add("退出扑通",null,delegate{Close();});
         menu.Opening+=delegate{

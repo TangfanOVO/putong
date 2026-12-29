@@ -163,6 +163,52 @@ partial class Seal {
         await Expect("!ballFollow && !petPress");
         Log("PASS missing L/R down, delayed raw duplicate, stationary release, focus guard, moving game pats, silent host");
     }
+    async Task CheckPreview(){
+        // Exercise the menu path without starting the user's browser. Use an
+        // independent, hidden WebView so the desktop's script is never injected.
+        var controller=await core.Environment.CreateCoreWebView2ControllerAsync(hwnd);
+        try{
+            controller.IsVisible=false;
+            controller.Bounds=new System.Drawing.Rectangle(0,0,1024,720);
+            var tab=controller.CoreWebView2;
+            await tab.AddScriptToExecuteOnDocumentCreatedAsync("delete window.WebSocket");
+            tab.NavigationStarting+=(s,e)=>{if(!new Uri(e.Uri).IsFile)e.Cancel=true;};
+            foreach(bool white in new[]{false,true}){
+                string file=null;
+                if(!TryPreview(white,path=>file=path) || !File.Exists(file) ||
+                   Path.GetExtension(file)!=".html" || file.Contains("?"))
+                    throw new Exception("Expected a local HTML document");
+                tab.Navigate(new Uri(file).AbsoluteUri);
+                string petId=white?"harp":"spotted";
+                // .NET Framework treats '?' as part of a file URI's LocalPath.
+                // The browser owns the suffix. Compare the underlying file separately.
+                string suffix="?pet="+petId+"#play";
+                for(int i=0;;i++){
+                    await Task.Delay(100);
+                    var at=tab.Source;
+                    if(at!=null && at.EndsWith(suffix,StringComparison.Ordinal) &&
+                        IsScene(at.Substring(0,at.Length-suffix.Length)) &&
+                        await tab.ExecuteScriptAsync("typeof ready!='undefined'&&ready&&!desktop&&isPlay()&&!landing&&document.body.dataset.pet==='"+
+                            petId+"'")=="true")break;
+                    if(i>=90)throw new Exception("Cannot load offline preview "+petId);
+                }
+                await tab.ExecuteScriptAsync("document.getElementById('sheetTab').click()");
+                for(int i=0;;i++){
+                    await Task.Delay(70);
+                    if(await tab.ExecuteScriptAsync("location.hash==='#sheet'&&tab==='sheet'&&!document.getElementById('sheet').hidden")=="true")break;
+                    if(i>=30)throw new Exception("Cannot open action sheet "+petId);
+                }
+                int attempts=0;
+                if(!TryPreview(white,path=>{
+                    if(++attempts==1)throw new System.ComponentModel.Win32Exception(2);
+                    if(path!="https://tangfanovo.github.io/putong/?pet="+petId+"#play")
+                        throw new Exception("Incorrect fallback");
+                }) || attempts!=2 || TryPreview(white,path=>{throw new System.ComponentModel.Win32Exception(1155);}))
+                    throw new Exception("Shell failure handling");
+                Log("PASS offline preview, action sheet, default browser fallback and no association: "+petId);
+            }
+        }finally{controller.Close();}
+    }
     async Task Check(bool gpu) {
         try{
             Log("ready GPU="+gpu+" DPI="+GetDpiForWindow(hwnd));
@@ -267,6 +313,7 @@ partial class Seal {
             Log("panel corner="+pixels[3]+" opaque="+opaque);
             if(pixels[3]!=0||opaque<900||opaque>90000)throw new Exception("Panel is blank or opaque");
             await CheckTargets();
+            await CheckPreview();
             Input("start",p,21,0);
             await Task.Delay(220);
             await Expect("playing && frame>0");

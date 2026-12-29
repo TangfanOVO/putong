@@ -35,20 +35,6 @@ function muzzleShape(x,y,z,tag){
  if(tag===3&&z>=.715&&u>.052)dx+=.0015;
  return [x+front*dx,y,z+front*dz]
 }
-function muzzleTint(x,y,z,r,g,b){
- const s=pupFalloff;
- const center=Math.hypot(y,.018);
- const pad=Math.hypot((center-.119)/.129,(z-.765)/.103);
- const bridge=Math.hypot(y/.115,(z-.786)/.099);
- const leather=s(.93,1.26,Math.hypot(y/.075,(z-.827)/.052));
- const amount=s(1.61,1.81,x)*s(.894,.855,z)*leather;
- const edge=s(1.36,.84,Math.min(pad,bridge));
- const root=Math.exp(-(((center-.105)/.093)**2+((z-.753)/.065)**2));
- const groove=Math.exp(-((y/.022)**2+((z-.753)/.057)**2));
- const value=213-72*root-60*groove-15*s(.733,.689,z);
- const k=.74*amount*edge;
- return [r+(value-r)*k,g+(value-3-g)*k,b+(value-7-b)*k]
-}
 function makeSpotted(source){
  const attrs=source.attrs.map(([a,d],i)=>[i<4?a.slice():a,d]);
  const [[pos],[norm],[col],[delta]]=attrs;
@@ -96,8 +82,7 @@ function makeSpotted(source){
    if(tag===0){
      if(x>1.59&&z>.49){
        const n=sculptNormal(muzzleShape,x,y,z,norm[v],norm[v+1],norm[v+2],tag,p);
-       const c=muzzleTint(x,y,z,col[t],col[t+1],col[t+2]);
-       for(let j=0;j<3;j++){norm[v+j]=Math.round(n[j]*127);col[t+j]=Math.round(c[j])}
+       for(let j=0;j<3;j++)norm[v+j]=Math.round(n[j]*127)
      }
      if(!delta[t+3]){
        const drop=Math.max(0,jawDrop(y)-.029);
